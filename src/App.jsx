@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import Home from './pages/Home'
@@ -9,6 +9,7 @@ import Album from './pages/Album'
 import Category from './pages/Category'
 import Search from './pages/Search'
 import { AppContext } from './contexts/AppContext'
+import Admin from './pages/Admin'
 
 function applyThemeToDOM(theme) {
   const root = document.documentElement
@@ -43,19 +44,24 @@ export default function App() {
   return (
     <AppContext.Provider value={{ theme, setTheme }}>
       <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/channels" element={<Channels />} />
-            <Route path="/pornstars" element={<Pornstars />} />
-            <Route path="/pornstars/:slug" element={<Model />} />
-            <Route path="/model/:slug" element={<Model />} />
-            <Route path="/album/:id" element={<Album />} />
-            <Route path="/category/:slug" element={<Category />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="*" element={<Home />} />
-          </Routes>
-        </Layout>
+        <Routes>
+          <Route path="/admin/*" element={<Admin />} />
+          <Route path="*" element={
+            <Layout>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/channels" element={<Channels />} />
+                <Route path="/pornstars" element={<Pornstars />} />
+                <Route path="/pornstars/:slug" element={<Model />} />
+                <Route path="/model/:slug" element={<Model />} />
+                <Route path="/album/:id" element={<Album />} />
+                <Route path="/category/:slug" element={<Category />} />
+                <Route path="/search" element={<Search />} />
+                <Route path="*" element={<Home />} />
+              </Routes>
+            </Layout>
+          } />
+        </Routes>
       </BrowserRouter>
     </AppContext.Provider>
   )
