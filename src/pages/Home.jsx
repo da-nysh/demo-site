@@ -1,13 +1,26 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PhotoCard from '../components/shared/PhotoCard'
-import CategoryCard from '../components/shared/CategoryCard'
-import { mockPhotos, mockCategories } from '../data/mockData'
+import { useStudioLibrary } from '../contexts/AppContext'
 
 const FILTERS = ['Most Popular', 'Most Recent', 'Top Rated', 'Most Liked', 'Most Viewed']
 
 export default function Home() {
   const [activeFilter, setActiveFilter] = useState('Most Popular')
+  const { albums } = useStudioLibrary()
+  const studioPhotos = albums
+    .filter((album) => album.status === 'Published')
+    .map((album) => ({
+      id: album.id,
+      title: album.name,
+      image: album.cover || '',
+      link: `/album/${album.id}`,
+      views: `${album.photos} photos`,
+      added: album.date,
+      duration: `${album.photos} pics`,
+      tags: [],
+    }))
+  const photos = [...studioPhotos]
 
   return (
     <div className="page page-home">
@@ -28,11 +41,15 @@ export default function Home() {
 
         {/* Photo grid */}
         <section className="section">
-          <div id="tiles" className="photo-grid">
-            {mockPhotos.map(photo => (
-              <PhotoCard key={photo.id} photo={photo} variant="tile" />
-            ))}
-          </div>
+          {photos.length ? (
+            <div id="tiles" className="photo-grid">
+              {photos.map(photo => (
+                <PhotoCard key={photo.id} photo={photo} variant="tile" />
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state"><h2>No published galleries yet</h2><p>Upload media in Studio and publish an album to display it here.</p><Link className="btn-filled" to="/admin">Open Studio</Link></div>
+          )}
         </section>
 
         {/* Categories section */}
@@ -41,11 +58,7 @@ export default function Home() {
             <h2 className="section-title">Popular Categories</h2>
             <Link to="/categories" className="section-more">See All</Link>
           </div>
-          <div className="category-grid">
-            {mockCategories.slice(0, 12).map(cat => (
-              <CategoryCard key={cat.id} category={cat} />
-            ))}
-          </div>
+          <div className="empty-state"><p>No category collections have been published yet.</p><Link className="btn-filled" to="/admin">Open Studio</Link></div>
         </section>
 
       </div>

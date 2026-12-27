@@ -124,8 +124,7 @@ export default function Navigation() {
         <div id="mobile-navigation" className="mobile-menu" onClick={(e) => e.target === e.currentTarget && setMobileOpen(false)}>
           <div className="mobile-menu__inner">
             <div className="mobile-menu__auth">
-              <a className="btn-filled" href="#">Sign Up</a>
-              <a className="btn-text" href="#">Log in</a>
+              <Link className="btn-filled" to="/admin" onClick={() => setMobileOpen(false)}>Open Studio</Link>
             </div>
             <div className="mobile-menu__divider" />
             <div className="mobile-menu__links">

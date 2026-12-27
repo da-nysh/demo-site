@@ -1,26 +1,34 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { mockAlbumImages, mockPhotos } from '../data/mockData'
+import { useStudioLibrary } from '../contexts/AppContext'
 
 export default function Album() {
   const { id } = useParams()
   const [lightboxImg, setLightboxImg] = useState(null)
+  const { albums } = useStudioLibrary()
+  const studioAlbum = albums.find((album) => String(album.id) === String(id))
 
-  const album = {
+  const album = studioAlbum ? {
     id,
-    title: id === '3'
-      ? 'Alluring MILF Jasmine Grey toys her wet pussy then fucks her fitness trainer'
-      : 'White chick displays her big ass in black stockings and high heels',
-    paysite: 'BigWetButts',
-    tags: id === '3'
-      ? ['Jasmine Grey', 'MILF', 'toys', 'fitness trainer']
-      : ['big ass', 'stockings', 'high heels', 'white', 'solo'],
-    added: '3 days ago',
-    views: '24.8K',
-    images: mockAlbumImages
+    title: studioAlbum.name,
+    paysite: 'PornPics Studio',
+    tags: ['studio', 'uploaded'],
+    added: studioAlbum.date,
+    views: `${studioAlbum.photos} photos`,
+    images: studioAlbum.images?.length
+      ? studioAlbum.images
+      : [{ id: `${id}-cover`, thumb: studioAlbum.cover, url: studioAlbum.cover }],
+  } : null
+
+  if (!album) {
+    return (
+      <div className="page page-album"><div className="container">
+        <div className="empty-state"><h1>Album unavailable</h1><p>This gallery does not exist or has not been published.</p><Link className="btn-filled" to="/">Browse galleries</Link></div>
+      </div></div>
+    )
   }
 
-  const relatedGalleries = mockPhotos.slice(0, 6)
+  const relatedGalleries = []
 
   return (
     <div className="page page-album">

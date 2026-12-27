@@ -8,8 +8,10 @@ import Model from './pages/Model'
 import Album from './pages/Album'
 import Category from './pages/Category'
 import Search from './pages/Search'
-import { AppContext } from './contexts/AppContext'
+import { AppContext, StudioLibraryProvider } from './contexts/AppContext'
 import Admin from './pages/Admin'
+import Browse from './pages/Browse'
+import Channel from './pages/Channel'
 
 function applyThemeToDOM(theme) {
   const root = document.documentElement
@@ -42,27 +44,34 @@ export default function App() {
   }, [theme])
 
   return (
-    <AppContext.Provider value={{ theme, setTheme }}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/admin/*" element={<Admin />} />
-          <Route path="*" element={
-            <Layout>
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/channels" element={<Channels />} />
-                <Route path="/pornstars" element={<Pornstars />} />
-                <Route path="/pornstars/:slug" element={<Model />} />
-                <Route path="/model/:slug" element={<Model />} />
-                <Route path="/album/:id" element={<Album />} />
-                <Route path="/category/:slug" element={<Category />} />
-                <Route path="/search" element={<Search />} />
-                <Route path="*" element={<Home />} />
-              </Routes>
-            </Layout>
-          } />
-        </Routes>
-      </BrowserRouter>
-    </AppContext.Provider>
+    <StudioLibraryProvider>
+      <AppContext.Provider value={{ theme, setTheme }}>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/admin/*" element={<Admin />} />
+            <Route path="*" element={
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/channels" element={<Channels />} />
+                  <Route path="/channel/:slug" element={<Channel />} />
+                  <Route path="/pornstars" element={<Pornstars />} />
+                  <Route path="/pornstars/:slug" element={<Model />} />
+                  <Route path="/model/:slug" element={<Model />} />
+                  <Route path="/creators" element={<Browse mode="creators" />} />
+                  <Route path="/videos" element={<Browse mode="videos" />} />
+                  <Route path="/tags" element={<Browse mode="tags" />} />
+                  <Route path="/categories" element={<Browse mode="categories" />} />
+                  <Route path="/album/:id" element={<Album />} />
+                  <Route path="/category/:slug" element={<Category />} />
+                  <Route path="/search" element={<Search />} />
+                  <Route path="*" element={<Home />} />
+                </Routes>
+              </Layout>
+            } />
+          </Routes>
+        </BrowserRouter>
+      </AppContext.Provider>
+    </StudioLibraryProvider>
   )
 }

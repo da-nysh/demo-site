@@ -6,7 +6,7 @@ export default function ChannelCard({ channel }) {
     <div className="channel-card">
       <Link to={`/channel/${channel.slug}`} className="channel-card-link">
         <div className="channel-card-image">
-          <img src={channel.image} alt={channel.name} loading="lazy" />
+          {channel.image ? <img src={channel.image} alt={channel.name} loading="lazy" /> : <span className="card-placeholder" aria-label={channel.name}>{channel.name.charAt(0)}</span>}
         </div>
       </Link>
       <div className="channel-card-content">

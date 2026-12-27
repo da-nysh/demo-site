@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import ModelCard from '../components/shared/ModelCard'
-import { mockModels } from '../data/mockData'
+import { useStudioLibrary } from '../contexts/AppContext'
 
 const LETTERS = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','#']
 const SORTS = ['Most Popular', 'A-Z', 'Most Galleries', 'Newest']
@@ -8,10 +8,25 @@ const SORTS = ['Most Popular', 'A-Z', 'Most Galleries', 'Newest']
 export default function Pornstars() {
   const [sort, setSort] = useState('Most Popular')
   const [activeLetter, setActiveLetter] = useState(null)
+  const { models } = useStudioLibrary()
+  const studioModels = models.map((model) => ({
+    id: model.id,
+    name: model.name,
+    slug: model.handle?.replace(/^@/, '') || model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+    image: model.image,
+    galleries: model.albums,
+  }))
+  const allModels = [...studioModels]
 
   const filtered = activeLetter
-    ? mockModels.filter(m => m.name.startsWith(activeLetter))
-    : mockModels
+    ? allModels.filter(m => m.name.toUpperCase().startsWith(activeLetter))
+    : allModels
+  const sorted = [...filtered].sort((a, b) => {
+    if (sort === 'A-Z') return a.name.localeCompare(b.name)
+    if (sort === 'Most Galleries') return b.galleries - a.galleries
+    if (sort === 'Newest') return String(b.id).localeCompare(String(a.id))
+    return 0
+  })
 
   return (
     <div className="page page-pornstars">
@@ -20,8 +35,7 @@ export default function Pornstars() {
         <div className="page-header">
           <h1 className="page-title">Best Pornstars</h1>
           <p className="page-desc">
-            Browse over 20,000 of the most popular pornstars for FREE!
-            Free porn pictures of the top female porn stars hand picked and updated daily.
+            Browse model profiles managed in your Studio library.
           </p>
         </div>
 
@@ -59,9 +73,9 @@ export default function Pornstars() {
 
         {/* Model grid */}
         <div className="model-grid">
-          {filtered.map(model => (
+          {sorted.length ? sorted.map(model => (
             <ModelCard key={model.id} model={model} />
-          ))}
+          )) : <div className="empty-state"><h2>No model profiles yet</h2><p>Add profiles in Studio to feature them here.</p></div>}
         </div>
 
       </div>

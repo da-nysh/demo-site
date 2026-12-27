@@ -6,7 +6,7 @@ export default function ModelCard({ model }) {
     <div className="model-card">
       <Link to={`/model/${model.slug}`} className="model-card-link">
         <div className="model-card-image">
-          <img src={model.image} alt={model.name} loading="lazy" />
+          {model.image ? <img src={model.image} alt={model.name} loading="lazy" /> : <span className="card-placeholder" aria-label={model.name}>{model.name.charAt(0)}</span>}
         </div>
       </Link>
       <div className="model-card-content">

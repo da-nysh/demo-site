@@ -1,6 +1,6 @@
 # Demo Site
 
-A responsive photo-gallery demo built with React, React Router, and Vite. Gallery content uses mock data and placeholder images.
+A responsive photo-gallery application built with React, React Router, and Vite.
 
 ## Getting started
 

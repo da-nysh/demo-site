@@ -1,29 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './Admin.css'
 
-const seedAlbums = [
-  { id: 'a1', name: 'Golden hour in the garden', cover: 'https://picsum.photos/seed/editorial01/720/500', photos: 42, status: 'Published', date: 'Today, 10:42 AM' },
-  { id: 'a2', name: 'A quiet Sunday morning', cover: 'https://picsum.photos/seed/editorial02/720/500', photos: 28, status: 'Published', date: 'Yesterday' },
-  { id: 'a3', name: 'Soft light, slow days', cover: 'https://picsum.photos/seed/editorial03/720/500', photos: 36, status: 'Draft', date: 'Oct 24, 2024' },
-  { id: 'a4', name: 'The blue hour collection', cover: 'https://picsum.photos/seed/editorial04/720/500', photos: 19, status: 'Published', date: 'Oct 22, 2024' },
-  { id: 'a5', name: 'Out of office', cover: 'https://picsum.photos/seed/editorial05/720/500', photos: 54, status: 'Published', date: 'Oct 19, 2024' },
-  { id: 'a6', name: 'A little bit of summer', cover: 'https://picsum.photos/seed/editorial06/720/500', photos: 31, status: 'Draft', date: 'Oct 17, 2024' },
-]
-const fallbackCover = 'https://picsum.photos/seed/upload-placeholder/720/500'
+const seedAlbums = []
 
-const seedChannels = [
-  { id: 'c1', name: 'The Sunday Edit', category: 'Lifestyle', image: 'https://picsum.photos/seed/channel01/120/120', status: 'Active', albums: 24 },
-  { id: 'c2', name: 'Studio Sessions', category: 'Portraits', image: 'https://picsum.photos/seed/channel02/120/120', status: 'Active', albums: 18 },
-  { id: 'c3', name: 'Somewhere Else', category: 'Travel', image: 'https://picsum.photos/seed/channel03/120/120', status: 'Active', albums: 12 },
-  { id: 'c4', name: 'After Hours', category: 'Editorial', image: 'https://picsum.photos/seed/channel04/120/120', status: 'Paused', albums: 9 },
-]
+const seedChannels = []
 
-const seedModels = [
-  { id: 'm1', name: 'Maya Chen', handle: '@mayachen', image: 'https://picsum.photos/seed/portrait01/120/120', status: 'Verified', albums: 16 },
-  { id: 'm2', name: 'Ari Taylor', handle: '@aritaylor', image: 'https://picsum.photos/seed/portrait02/120/120', status: 'Verified', albums: 12 },
-  { id: 'm3', name: 'Lena Brooks', handle: '@lenabrooks', image: 'https://picsum.photos/seed/portrait03/120/120', status: 'Pending', albums: 8 },
-  { id: 'm4', name: 'Noah Rivers', handle: '@noahrivers', image: 'https://picsum.photos/seed/portrait04/120/120', status: 'Verified', albums: 21 },
-]
+const seedModels = []
 
 const storageKeys = {
   albums: 'media-admin-albums',
@@ -99,6 +81,7 @@ function useStoredCollection(key, initialValue, serialize = JSON.stringify) {
     setItems(next)
     try {
       localStorage.setItem(key, serialize(next))
+      window.dispatchEvent(new CustomEvent('studio-library-change'))
       setStorageError(false)
     } catch (error) {
       console.error(`Could not save ${key} to browser storage.`, error)
@@ -235,8 +218,8 @@ export default function Admin() {
     const status = String(form.get('status') || '')
     const id = editingItem?.id || `${modal[0]}-${Date.now()}`
     const next = modal === 'channel'
-      ? { id, name, category: String(form.get('category') || 'Uncategorized').trim(), image: image || 'https://picsum.photos/seed/new-channel/120/120', status: status || 'Active', albums: editingItem?.albums || 0 }
-      : { id, name, handle: String(form.get('handle') || `@${name.toLowerCase().replace(/\s+/g, '')}`).trim(), image: image || 'https://picsum.photos/seed/new-model/120/120', status: status || 'Pending', albums: editingItem?.albums || 0 }
+      ? { id, name, category: String(form.get('category') || 'Uncategorized').trim(), image, status: status || 'Active', albums: editingItem?.albums || 0 }
+      : { id, name, handle: String(form.get('handle') || `@${name.toLowerCase().replace(/\s+/g, '')}`).trim(), image, status: status || 'Pending', albums: editingItem?.albums || 0 }
 
     if (modal === 'channel') {
       setChannels((current) => editingItem ? current.map((item) => item.id === id ? next : item) : [next, ...current])
@@ -502,11 +485,11 @@ function Overview({ albums, channels, models, onNavigate, onUpload, onEdit }) {
       </div>
       <section className="overview-feature">
         <div className="feature-copy"><span className="feature-kicker">A GOOD PLACE TO START</span><h2>Your next favorite<br />album is one upload away.</h2><p>Bring a new set of images together and give it a home in your library.</p><button type="button" className="feature-button" onClick={onUpload}>Create an album <Icon name="arrow" size={15} /></button></div>
-        <div className="feature-art" aria-hidden="true"><div className="feature-image feature-image-back"><img src="https://picsum.photos/seed/editorial07/480/600" alt="" /></div><div className="feature-image feature-image-front"><img src="https://picsum.photos/seed/editorial08/480/600" alt="" /></div><div className="feature-orbit">NEW<br />STORIES</div></div>
+        <div className="feature-art" aria-hidden="true"><div className="feature-image feature-image-back" /><div className="feature-image feature-image-front" /><div className="feature-orbit">NEW<br />STORIES</div></div>
       </section>
       <section className="recent-section">
         <div className="section-heading"><div><span className="eyebrow">FRESH FROM YOUR LIBRARY</span><h2>Recently updated</h2></div><button type="button" className="text-link" onClick={() => onNavigate('Albums')}>All albums <Icon name="arrow" size={14} /></button></div>
-        <div className="recent-grid">{albums.slice(0, 3).map((album) => <button type="button" className="recent-card" key={album.id} onClick={() => onEdit(album)}><div className="recent-card-image"><img src={album.cover || fallbackCover} alt="" /><span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><span className="recent-card-action"><Icon name="arrow" size={15} /></span></div><div className="recent-card-info"><div><strong>{album.name}</strong><span>{album.photos} photos · {album.date}</span></div><Icon name="chevron" size={16} /></div></button>)}</div>
+        <div className="recent-grid">{albums.slice(0, 3).map((album) => <button type="button" className="recent-card" key={album.id} onClick={() => onEdit(album)}><div className="recent-card-image">{album.cover ? <img src={album.cover} alt="" /> : <span className="card-placeholder" aria-label={album.name}>{album.name.charAt(0)}</span>}<span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><span className="recent-card-action"><Icon name="arrow" size={15} /></span></div><div className="recent-card-info"><div><strong>{album.name}</strong><span>{album.photos} photos · {album.date}</span></div><Icon name="chevron" size={16} /></div></button>)}</div>
       </section>
       <div className="overview-footer"><span><Icon name="clock" size={15} /> Your studio is up to date</span><button type="button" onClick={() => onNavigate('Channels')}>Manage your channels <Icon name="arrow" size={14} /></button></div>
     </>
@@ -525,7 +508,7 @@ function AlbumSection({ albums, onUpload, onEdit, onDelete }) {
         <button type="button" className="button-primary" onClick={onUpload}><Icon name="plus" size={17} /> New album</button>
       </div>
       <div className="collection-toolbar"><div className="result-count">{albums.length} {albums.length === 1 ? 'album' : 'albums'}</div><span className="sort-select">Recently updated <span>⌄</span></span></div>
-      {albums.length === 0 ? <EmptyState title="No albums found" description="Try a different search or create a new album." action={onUpload} /> : <div className="album-grid">{albums.map((album, index) => <article className="album-card" key={album.id} style={{ '--card-index': index }}><div className="album-cover"><img src={album.cover || fallbackCover} alt="" /><span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><button type="button" className="album-menu" aria-label={`Edit ${album.name}`} onClick={() => onEdit(album)}><Icon name="dots" /></button><div className="album-cover-bottom"><span>{String(album.photos).padStart(2, '0')} <small>PHOTOS</small></span><button type="button" onClick={() => onEdit(album)} aria-label={`Open ${album.name}`}><Icon name="arrow" size={17} /></button></div></div><div className="album-card-info"><div><h3>{album.name}</h3><span><Icon name="clock" size={13} /> {album.date}</span></div><button type="button" className="row-delete" aria-label={`Delete ${album.name}`} onClick={() => onDelete(album)}><Icon name="dots" /></button></div></article>)}</div>}
+      {albums.length === 0 ? <EmptyState title="No albums found" description="Try a different search or create a new album." action={onUpload} /> : <div className="album-grid">{albums.map((album, index) => <article className="album-card" key={album.id} style={{ '--card-index': index }}><div className="album-cover">{album.cover ? <img src={album.cover} alt="" /> : <span className="card-placeholder" aria-label={album.name}>{album.name.charAt(0)}</span>}<span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><button type="button" className="album-menu" aria-label={`Edit ${album.name}`} onClick={() => onEdit(album)}><Icon name="dots" /></button><div className="album-cover-bottom"><span>{String(album.photos).padStart(2, '0')} <small>PHOTOS</small></span><button type="button" onClick={() => onEdit(album)} aria-label={`Open ${album.name}`}><Icon name="arrow" size={17} /></button></div></div><div className="album-card-info"><div><h3>{album.name}</h3><span><Icon name="clock" size={13} /> {album.date}</span></div><button type="button" className="row-delete" aria-label={`Delete ${album.name}`} onClick={() => onDelete(album)}><Icon name="dots" /></button></div></article>)}</div>}
     </>
   )
 }

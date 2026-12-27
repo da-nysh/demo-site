@@ -1,17 +1,38 @@
-import React from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import PhotoCard from '../components/shared/PhotoCard'
-import { mockPhotos } from '../data/mockData'
+import { useStudioLibrary } from '../contexts/AppContext'
 
 export default function Search() {
   const [searchParams] = useSearchParams()
   const query = searchParams.get('q') || ''
+  const { albums, channels, models } = useStudioLibrary()
+  const studioResults = [
+    ...albums.filter((album) => album.status === 'Published').map((album) => ({
+      id: album.id,
+      title: album.name,
+      image: album.cover || '',
+      link: `/album/${album.id}`,
+    })),
+    ...channels.map((channel) => ({
+      id: `channel-${channel.id}`,
+      title: channel.name,
+      image: channel.image,
+      link: `/channel/${channel.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+    })),
+    ...models.map((model) => ({
+      id: `model-${model.id}`,
+      title: model.name,
+      image: model.image,
+      link: `/model/${model.handle?.replace(/^@/, '') || model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    })),
+  ]
+  const searchable = [...studioResults]
 
   const results = query
-    ? mockPhotos.filter((p) =>
+    ? searchable.filter((p) =>
         p.title.toLowerCase().includes(query.toLowerCase())
       )
-    : mockPhotos
+    : searchable
 
   return (
     <div className="page page-search">

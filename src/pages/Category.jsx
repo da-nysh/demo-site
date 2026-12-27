@@ -1,22 +1,28 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import PhotoCard from '../components/shared/PhotoCard'
-import { mockPhotos, mockCategories } from '../data/mockData'
+import { useStudioLibrary } from '../contexts/AppContext'
 
 const SORTS = ['Most Popular', 'Most Recent', 'Top Rated', 'Most Viewed']
 
 export default function Category() {
   const { slug } = useParams()
   const [sort, setSort] = useState('Most Popular')
+  const { albums } = useStudioLibrary()
+  const categoryName = slug?.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Category'
+  const photos = albums
+    .filter((album) => album.status === 'Published')
+    .map((album) => ({
+      id: album.id,
+      title: album.name,
+      image: album.cover || '',
+      link: `/album/${album.id}`,
+      views: `${album.photos} photos`,
+      added: album.date,
+      duration: `${album.photos} pics`,
+    }))
 
-  const category = mockCategories.find(c => c.slug === slug) || {
-    name: slug?.replace(/-/g, ' ') || 'Category',
-    slug,
-    count: '0'
-  }
-  const browseCategories = mockCategories
-    .filter(item => item.slug !== category.slug)
-    .slice(0, 8)
+  const category = { name: categoryName, slug }
 
   return (
     <div className="page page-category">
@@ -38,19 +44,15 @@ export default function Category() {
           </label>
         </div>
 
-        <nav className="category-browse-links" aria-label="Browse categories">
-          {browseCategories.map(item => (
-            <Link key={item.id} to={`/category/${item.slug}`} className="category-browse-chip">
-              {item.name}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="photo-grid category-photo-grid">
-          {mockPhotos.map(photo => (
-            <PhotoCard key={photo.id} photo={photo} variant="tile" />
-          ))}
-        </div>
+        {photos.length ? (
+          <div className="photo-grid category-photo-grid">
+            {photos.map(photo => (
+              <PhotoCard key={photo.id} photo={photo} variant="tile" />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state"><h2>No galleries in this category yet</h2><p>Published albums will appear here as content is added.</p><Link className="btn-filled" to="/admin">Open Studio</Link></div>
+        )}
 
       </div>
     </div>

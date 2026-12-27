@@ -42,11 +42,11 @@ export default function Footer() {
         <div className="footer-col">
           <h4>Legal</h4>
           <ul>
-            <li><a href="#">Contact</a></li>
-            <li><a href="#">DMCA</a></li>
-            <li><a href="#">Privacy Policy</a></li>
-            <li><a href="#">Terms of Service</a></li>
-            <li><a href="#">18 U.S.C. 2257</a></li>
+            <li><Link to="/search?q=contact">Contact</Link></li>
+            <li><Link to="/search?q=dmca">DMCA</Link></li>
+            <li><Link to="/search?q=privacy">Privacy Policy</Link></li>
+            <li><Link to="/search?q=terms">Terms of Service</Link></li>
+            <li><Link to="/search?q=2257">18 U.S.C. 2257</Link></li>
           </ul>
         </div>
       </div>
