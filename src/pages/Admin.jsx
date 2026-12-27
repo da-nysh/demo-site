@@ -66,7 +66,17 @@ function useStoredCollection(key, initialValue, serialize = JSON.stringify) {
   const [items, setItems] = useState(() => {
     try {
       const stored = localStorage.getItem(key)
-      return stored ? JSON.parse(stored) : initialValue
+      if (!stored) return initialValue
+      const parsed = JSON.parse(stored)
+      if (!Array.isArray(parsed)) return initialValue
+      const cleaned = parsed.filter((item) => (
+        item &&
+        typeof item === 'object' &&
+        !/picsum\.photos|placeholder/i.test(JSON.stringify(item)) &&
+        !/^(a[1-6]|c[1-4]|m[1-4])$/.test(String(item.id))
+      ))
+      if (cleaned.length !== parsed.length) localStorage.setItem(key, JSON.stringify(cleaned))
+      return cleaned
     } catch (error) {
       console.error(`Could not load ${key} from browser storage.`, error)
       return initialValue
@@ -366,8 +376,8 @@ export default function Admin() {
           <button type="button" onClick={openUpload}>Upload media <span>↗</span></button>
         </div>
         <div className="sidebar-bottom">
-          <div className="admin-user-avatar">AC</div>
-          <div className="sidebar-user"><strong>Alex Carter</strong><span>Administrator</span></div>
+          <div className="admin-user-avatar">SO</div>
+          <div className="sidebar-user"><strong>Studio Owner</strong><span>Administrator</span></div>
           <button type="button" className="icon-button sidebar-more" aria-label="Account options"><Icon name="dots" /></button>
         </div>
       </aside>
@@ -382,7 +392,7 @@ export default function Admin() {
               <kbd>⌘ K</kbd>
             </label>
             <a className="view-site-link" href="/">View site <Icon name="arrow" size={15} /></a>
-            <button type="button" className="admin-profile" aria-label="Signed in as Alex Carter"><span>AC</span></button>
+            <button type="button" className="admin-profile" aria-label="Signed in as Studio Owner"><span>SO</span></button>
           </div>
         </header>
 
@@ -474,7 +484,7 @@ function Overview({ albums, channels, models, onNavigate, onUpload, onEdit }) {
   return (
     <>
       <div className="page-heading overview-heading">
-        <div><div className="eyebrow"><span className="live-dot" /> YOUR STUDIO, AT A GLANCE</div><h1>Welcome back, Alex<span>.</span></h1><p>Everything you need to keep your library looking its best.</p></div>
+        <div><div className="eyebrow"><span className="live-dot" /> YOUR STUDIO, AT A GLANCE</div><h1>Welcome back<span>.</span></h1><p>Everything you need to keep your library looking its best.</p></div>
         <button type="button" className="button-primary" onClick={onUpload}><Icon name="plus" size={17} /> Upload media</button>
       </div>
       <div className="stats-grid">

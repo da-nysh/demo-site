@@ -17,10 +17,8 @@ export default function Footer() {
         <div className="footer-col">
           <h4>Categories</h4>
           <ul>
-            <li><Link to="/category/asian">Asian</Link></li>
-            <li><Link to="/category/big-tits">Big Tits</Link></li>
-            <li><Link to="/category/milf">MILF</Link></li>
-            <li><Link to="/category/hardcore">Hardcore</Link></li>
+            <li><Link to="/categories">All Categories</Link></li>
+            <li><Link to="/tags">Browse Tags</Link></li>
           </ul>
         </div>
         <div className="footer-col">
@@ -42,11 +40,7 @@ export default function Footer() {
         <div className="footer-col">
           <h4>Legal</h4>
           <ul>
-            <li><Link to="/search?q=contact">Contact</Link></li>
-            <li><Link to="/search?q=dmca">DMCA</Link></li>
-            <li><Link to="/search?q=privacy">Privacy Policy</Link></li>
-            <li><Link to="/search?q=terms">Terms of Service</Link></li>
-            <li><Link to="/search?q=2257">18 U.S.C. 2257</Link></li>
+            <li><span>18 U.S.C. 2257</span></li>
           </ul>
         </div>
       </div>
