@@ -22,6 +22,14 @@ const allowedImageTypes = new Set([
 ])
 
 app.use(express.json({ limit: '2mb' }))
+app.use('/api', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', req.get('Origin') || '*')
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+  res.setHeader('Access-Control-Allow-Private-Network', 'true')
+  if (req.method === 'OPTIONS') return res.sendStatus(204)
+  next()
+})
 
 const reactorHost = (hostname) =>
   /(^|\.)joyreactor\.com$/i.test(hostname) ||
