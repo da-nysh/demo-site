@@ -87,7 +87,7 @@ function parseNames(value) {
 }
 
 export default function JoyReactorDownloader({ albums, models, setAlbums, token }) {
-  const [url, setUrl] = useState('https://joyreactor.cc/')
+  const [url, setUrl] = useState('https://joyreactor.com/')
   const [startPage, setStartPage] = useState(1)
   const [endPage, setEndPage] = useState(3)
   const [images, setImages] = useState([])

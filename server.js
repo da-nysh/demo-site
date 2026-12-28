@@ -52,7 +52,13 @@ function pageUrl(raw, page) {
 async function fetchPage(rawUrl) {
   const url = assertReactorUrl(rawUrl)
   try {
-    return await fetchReactorUrl(url, {
+    const response = await fetchReactorUrl(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
+    })
+    if (response.status !== 403 || !/^joyreactor\.cc$/i.test(url.hostname)) return response
+    await response.body?.cancel()
+    url.hostname = 'joyreactor.com'
+    return fetchReactorUrl(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
     })
   } catch (error) {
