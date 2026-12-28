@@ -236,7 +236,6 @@ app.post('/api/scan', async (req, res) => {
       const finalUrl = response.url ? new URL(response.url) : null
       if (finalUrl && !reactorHost(finalUrl.hostname)) throw new Error('Page redirected outside Reactor domains')
       const html = await response.text()
-      const $ = load(html)
       for (const imageUrl of imageCandidates(html, response.url || pageUrl(baseUrl, page))) {
         if (!images.has(imageUrl)) images.set(imageUrl, { url: imageUrl, name: pathName(imageUrl) })
       }
