@@ -4,12 +4,17 @@ A responsive photo-gallery application built with React, React Router, and Vite.
 
 ## Getting started
 
-From the repository root, install the site dependencies and run the site with
-its downloader API:
+From the repository root, install dependencies and start the Vite app:
 
 ```sh
-npm --prefix site install
-npm run dev:site
+npm install
+npm run dev
+```
+
+In a second terminal, start the local downloader API:
+
+```sh
+npm run dev:api
 ```
 
 ## Build
@@ -25,34 +30,30 @@ are stored in the `demo-site-media` R2 bucket through the Worker. Only the
 configured Studio admin email can change the catalog or upload/delete media.
 
 The admin dashboard also includes a JoyReactor image downloader. It scans
-allowed JoyReactor/Reactor URLs through the Node API in `../server.js`. The
-server fetches reduced-size previews and full-resolution imports, and sends
-imports directly to the authenticated media Worker. The browser only receives
-preview images; full-resolution import bytes never pass through it. In local
-development the Node API uses the local machine’s network; production must run
-the Node API on the hosted server for scraping to use that server’s network
-instead. `npm run dev:site` starts the local API on port 8788 alongside Vite.
-For separate frontend/API hosting, production must route `/api/scan`,
-`/api/preview`, `/api/download`, and `/api/import` to the Node API.
+allowed JoyReactor/Reactor URLs through the Node API in `server.js`. The server
+fetches reduced-size previews and full-resolution imports, and sends imports
+directly to the authenticated media Worker. The browser only receives preview
+images; full-resolution import bytes never pass through it. In local
+development the API uses the local machine’s network; in production it runs on
+the hosted server.
 If the downloader reports that the host returned the site page instead of API
 data, those paths are falling through to the static site's HTML fallback. The
-Node API must be deployed and those routes forwarded to it; uploading only a
-Vite `dist` folder does not deploy the downloader API.
+API must run in the Node app; uploading only a Vite `dist` folder does not
+deploy it.
 
 ### Hostinger Node.js deployment
 
-Run the app and API on the same Node.js application so `/api/*` requests cannot
-fall through to Hostinger's static-site fallback:
+Run the existing site and API in the same Express deployment so `/api/*`
+requests cannot fall through to Hostinger's static-site fallback:
 
-1. Set the Node.js application root to the repository root.
-2. Use `npm run build:site` as the build command.
-3. Use `npm run start:site` as the startup command.
-4. Point the domain at that Node.js application instead of serving only
-   `site/dist` from `public_html`.
+1. Use the repository root (`./`) and Node.js 22.
+2. Select the Express framework preset.
+3. Use `npm run build` as the build command and `dist` as the output directory.
+4. Start the app with `npm start` and set `NODE_ENV=production`.
+5. Keep the existing domain assigned to this Node.js deployment.
 
-The Express server serves `site/dist` and the downloader API from the same
-origin. Unknown `/api/*` requests return JSON 404 responses instead of the
-site's HTML.
+The Express server serves `dist` and the downloader API from the same origin.
+Unknown `/api/*` requests return JSON 404 responses instead of the site's HTML.
 
 ## Google sign-in
 
