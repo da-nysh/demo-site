@@ -3,89 +3,102 @@ export const PUBLIC_MEDIA_GATEWAY_URL = (
   'https://demo-site-public-media.dbro39265.workers.dev'
 ).replace(/\/+$/, '')
 
-export const ADMIN_MEDIA_GATEWAY_URL = (
-  import.meta.env.VITE_MEDIA_GATEWAY_URL ||
-  'https://demo-site-media-gateway.dbro39265.workers.dev'
-).replace(/\/+$/, '')
-
-async function gatewayFetch(baseUrl, path, options) {
+async function gatewayFetch(path, token, options = {}) {
+  const headers = new Headers(options.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
   try {
-    return await fetch(`${baseUrl}${path}`, options)
+    return await fetch(`${PUBLIC_MEDIA_GATEWAY_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: 'omit',
+    })
   } catch (error) {
+    if (error.name === 'AbortError') throw error
     console.error(`Media gateway request failed for ${path}.`, error)
-    throw new Error('Could not reach the media gateway. Check its public-read and Cloudflare Access path settings.', { cause: error })
+    throw new Error('Could not reach the media gateway. Check the network and retry.', { cause: error })
   }
 }
 
-async function readResponse(response) {
-  if (response.redirected && !(response.headers.get('Content-Type') || '').includes('application/json')) {
-    throw new Error('Cloudflare Access redirected the media request. Sign in and retry, and ensure public media routes bypass Access.')
+async function readJsonResponse(response) {
+  if (response.redirected) {
+    throw new Error('The media gateway redirected the request unexpectedly. Check its authentication configuration.')
   }
   if (!response.ok) {
     let message = `Media service returned HTTP ${response.status}`
-    const contentType = response.headers.get('Content-Type') || ''
-    if (contentType.includes('application/json')) {
+    if ((response.headers.get('Content-Type') || '').includes('application/json')) {
       const body = await response.json()
       if (body.error) message = body.error
-    }
-    if (response.status === 401 || response.redirected) {
-      message = 'Authorize Cloudflare Access for the media gateway, then retry.'
     }
     throw new Error(message)
   }
   if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
-    throw new Error('The media gateway returned an unexpected response. Check its Cloudflare Access path configuration.')
+    throw new Error('The media gateway returned an unexpected response.')
   }
   return response.json()
 }
 
-export async function uploadMedia(file, albumId) {
+export async function loadGoogleConfig() {
+  return readJsonResponse(await gatewayFetch('/api/config'))
+}
+
+export async function verifyGoogleCredential(token) {
+  return readJsonResponse(await gatewayFetch('/api/auth-check', token))
+}
+
+export async function loadCatalog(token) {
+  return readJsonResponse(await gatewayFetch('/api/catalog', token))
+}
+
+export async function fetchMediaImage(url, token, signal) {
+  const mediaUrl = new URL(url, PUBLIC_MEDIA_GATEWAY_URL)
+  if (mediaUrl.origin !== PUBLIC_MEDIA_GATEWAY_URL || !mediaUrl.pathname.startsWith('/media/')) {
+    throw new Error('Image URL is not served by the authenticated media gateway.')
+  }
+  const response = await gatewayFetch(`${mediaUrl.pathname}${mediaUrl.search}`, token, { signal })
+  if (!response.ok) {
+    let message = `Image request returned HTTP ${response.status}`
+    if ((response.headers.get('Content-Type') || '').includes('application/json')) {
+      const body = await response.json()
+      if (body.error) message = body.error
+    }
+    throw new Error(message)
+  }
+  if (!(response.headers.get('Content-Type') || '').startsWith('image/')) {
+    throw new Error('The media gateway returned a non-image response.')
+  }
+  return response.blob()
+}
+
+export async function uploadMedia(file, albumId, token) {
   const form = new FormData()
   form.set('file', file, file.name)
   form.set('albumId', albumId)
-  const response = await gatewayFetch(ADMIN_MEDIA_GATEWAY_URL, '/api/uploads', {
+  return readJsonResponse(await gatewayFetch('/api/uploads', token, {
     method: 'POST',
-    credentials: 'include',
     body: form,
-  })
-  return readResponse(response)
+  }))
 }
 
-export async function saveCatalog(collection, records) {
+export async function saveCatalog(collection, records, token) {
   const form = new FormData()
   form.set('catalog', JSON.stringify(records))
-  const response = await gatewayFetch(ADMIN_MEDIA_GATEWAY_URL, `/api/catalog/${collection}`, {
+  return readJsonResponse(await gatewayFetch(`/api/catalog/${collection}`, token, {
     method: 'POST',
-    credentials: 'include',
     body: form,
-  })
-  return readResponse(response)
+  }))
 }
 
-export async function deleteAlbumMedia(albumId) {
-  const response = await gatewayFetch(ADMIN_MEDIA_GATEWAY_URL, `/api/albums/${encodeURIComponent(albumId)}/delete`, {
+export async function deleteAlbumMedia(albumId, token) {
+  return readJsonResponse(await gatewayFetch(`/api/albums/${encodeURIComponent(albumId)}/delete`, token, {
     method: 'POST',
-    credentials: 'include',
-  })
-  return readResponse(response)
+  }))
 }
 
-export async function deleteMediaObject(key) {
+export async function deleteMediaObject(key, token) {
   const form = new FormData()
   form.set('key', key)
-  const response = await gatewayFetch(ADMIN_MEDIA_GATEWAY_URL, '/api/uploads/delete', {
+  return readJsonResponse(await gatewayFetch('/api/uploads/delete', token, {
     method: 'POST',
-    credentials: 'include',
     body: form,
-  })
-  return readResponse(response)
-}
-
-export async function loadCatalog() {
-  const response = await gatewayFetch(PUBLIC_MEDIA_GATEWAY_URL, '/api/catalog')
-  return readResponse(response)
-}
-
-export function mediaAuthorizationUrl() {
-  return `${ADMIN_MEDIA_GATEWAY_URL}/api/auth-check`
+  }))
 }

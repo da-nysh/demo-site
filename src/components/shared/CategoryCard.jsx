@@ -1,12 +1,12 @@
-import React from 'react'
 import { Link } from 'react-router-dom'
+import AuthenticatedImage from './AuthenticatedImage'
 
 export default function CategoryCard({ category }) {
   return (
     <div className="thumbwook">
       <Link to={`/category/${category.slug}`} className="thumbwook-link">
         <div className="thumbwook-image">
-          <img src={category.image} alt={category.name} loading="lazy" />
+          <AuthenticatedImage src={category.image} alt={category.name} loading="lazy" />
           <span className="thumbwook-overlay">
             <span className="thumbwook-count">{category.count}</span>
           </span>

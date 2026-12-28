@@ -47,8 +47,8 @@ function corsHeaders(request, env) {
   const allowedOrigins = (env.ALLOWED_ORIGINS || '').split(',').map((item) => item.trim())
   const headers = new Headers({
     'Vary': 'Origin',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Allow-Credentials': 'true',
   })
   if (origin && allowedOrigins.includes(origin)) {
@@ -73,14 +73,14 @@ function decodeJwtPart(value) {
   return JSON.parse(new TextDecoder().decode(base64UrlToBytes(value)))
 }
 
-async function accessKeys(env) {
-  const url = `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`
+async function googleKeys() {
+  const url = 'https://www.googleapis.com/oauth2/v3/certs'
   const cache = globalThis.caches?.default
   const cacheKey = new Request(url)
   let cached = await cache?.match(cacheKey)
   if (!cached) {
     const fetched = await fetch(url)
-    if (!fetched.ok) throw new Error(`Cloudflare Access returned HTTP ${fetched.status}`)
+    if (!fetched.ok) throw new Error(`Google returned HTTP ${fetched.status} while fetching signing keys`)
     cached = fetched.clone()
     if (cache) await cache.put(cacheKey, cached.clone())
   }
@@ -88,28 +88,33 @@ async function accessKeys(env) {
   return document.keys
 }
 
-async function isAuthorized(request, env) {
-  const token = request.headers.get('Cf-Access-Jwt-Assertion')
-  if (!token || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return false
-
+async function verifyGoogleIdentity(request, env) {
+  const token = request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1]
+  if (!token || !env.GOOGLE_CLIENT_ID) return null
   try {
     const [encodedHeader, encodedClaims, encodedSignature] = token.split('.')
-    if (!encodedHeader || !encodedClaims || !encodedSignature) return false
+    if (!encodedHeader || !encodedClaims || !encodedSignature) return null
     const header = decodeJwtPart(encodedHeader)
     const claims = decodeJwtPart(encodedClaims)
+    const now = Date.now() / 1000
+    const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
     if (
       header.alg !== 'RS256' ||
-      claims.iss !== `https://${env.ACCESS_TEAM_DOMAIN}` ||
-      !(Array.isArray(claims.aud) ? claims.aud : [claims.aud]).includes(env.ACCESS_AUD) ||
+      !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) ||
+      !audience.includes(env.GOOGLE_CLIENT_ID) ||
       !Number.isFinite(claims.exp) ||
-      claims.exp <= Date.now() / 1000 ||
-      (claims.nbf && claims.nbf > Date.now() / 1000)
+      claims.exp <= now ||
+      !Number.isFinite(claims.iat) ||
+      (claims.nbf && claims.nbf > now) ||
+      claims.iat > now + 60 ||
+      !(claims.email_verified === true || claims.email_verified === 'true') ||
+      typeof claims.email !== 'string'
     ) {
-      return false
+      return null
     }
 
-    const jwk = (await accessKeys(env)).find((key) => key.kid === header.kid)
-    if (!jwk) return false
+    const jwk = (await googleKeys()).find((key) => key.kid === header.kid)
+    if (!jwk) return null
     const publicKey = await crypto.subtle.importKey(
       'jwk',
       jwk,
@@ -117,16 +122,43 @@ async function isAuthorized(request, env) {
       false,
       ['verify'],
     )
-    return crypto.subtle.verify(
+    const valid = await crypto.subtle.verify(
       'RSASSA-PKCS1-v1_5',
       publicKey,
       base64UrlToBytes(encodedSignature),
       new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`),
     )
+    if (!valid) return null
+    return { ...claims, email: claims.email.trim().toLowerCase() }
   } catch (error) {
-    console.error('Cloudflare Access token verification failed.', error)
-    return false
+    console.error('Google sign-in token verification failed.', error)
+    return null
   }
+}
+
+function isAllowedEmail(email, env) {
+  const exactEmails = (env.GOOGLE_ALLOWED_EMAILS || '').split(',').map((value) => value.trim().toLowerCase()).filter(Boolean)
+  const allowedDomains = (env.GOOGLE_ALLOWED_DOMAINS || '').split(',').map((value) => value.trim().toLowerCase().replace(/^@/, '')).filter(Boolean)
+  return exactEmails.includes(email) || allowedDomains.some((domain) => email.endsWith(`@${domain}`))
+}
+
+function isAdminEmail(email, env) {
+  return (env.GOOGLE_ADMIN_EMAILS || '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(email)
+}
+
+async function requireGoogleAdmin(request, env) {
+  const identity = await verifyGoogleIdentity(request, env)
+  if (!identity || !isAllowedEmail(identity.email, env)) {
+    return { error: errorResponse(request, env, 'Google sign-in is required or this account is not allowed', 401) }
+  }
+  if (!isAdminEmail(identity.email, env)) {
+    return { error: errorResponse(request, env, 'Studio access is restricted to administrators', 403) }
+  }
+  return { identity }
 }
 
 function errorResponse(request, env, message, status) {
@@ -142,11 +174,25 @@ export default {
       return response(request, env, null, 204, { 'Access-Control-Max-Age': '86400' })
     }
 
+    if (url.pathname === '/api/config' && request.method === 'GET') {
+      if (!env.GOOGLE_CLIENT_ID) {
+        return errorResponse(request, env, 'Google sign-in has not been configured', 503)
+      }
+      return response(request, env, JSON.stringify({ googleClientId: env.GOOGLE_CLIENT_ID }), 200, {
+        'Cache-Control': 'public, max-age=300',
+        'Content-Type': 'application/json; charset=utf-8',
+      })
+    }
+
     const mediaKey = validKey(url.pathname, MEDIA_PREFIX)
     if (url.pathname.startsWith(MEDIA_PREFIX) && request.method !== 'GET' && request.method !== 'HEAD') {
       return response(request, env, 'Method not allowed', 405, { Allow: 'GET, HEAD' })
     }
     if (mediaKey && (request.method === 'GET' || request.method === 'HEAD')) {
+      const identity = await verifyGoogleIdentity(request, env)
+      if (!identity || !isAllowedEmail(identity.email, env)) {
+        return errorResponse(request, env, 'Google sign-in is required or this account is not allowed', 401)
+      }
       const object = request.method === 'HEAD'
         ? await env.MEDIA_BUCKET.head(mediaKey)
         : await env.MEDIA_BUCKET.get(mediaKey)
@@ -158,10 +204,11 @@ export default {
       }
 
       const headers = new Headers({
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'private, max-age=300',
         'Content-Disposition': 'inline',
         'Content-Type': contentType,
         'X-Content-Type-Options': 'nosniff',
+        'Vary': 'Origin, Authorization',
       })
       if (object.httpEtag) headers.set('ETag', object.httpEtag)
       if (object.size !== undefined) headers.set('Content-Length', String(object.size))
@@ -169,15 +216,27 @@ export default {
     }
 
     if (url.pathname === '/api/auth-check' && request.method === 'GET') {
-      if (!(await isAuthorized(request, env))) {
-        return errorResponse(request, env, 'Cloudflare Access authorization required', 401)
+      const identity = await verifyGoogleIdentity(request, env)
+      if (!identity || !isAllowedEmail(identity.email, env)) {
+        return errorResponse(request, env, 'This Google account is not allowed to sign in', 403)
       }
-      return response(request, env, JSON.stringify({ authorized: true }), 200, {
+      return response(request, env, JSON.stringify({
+        authorized: true,
+        email: identity.email,
+        name: identity.name || '',
+        picture: identity.picture || '',
+        isAdmin: isAdminEmail(identity.email, env),
+        expiresAt: identity.exp * 1000,
+      }), 200, {
         'Content-Type': 'application/json; charset=utf-8',
       })
     }
 
     if (url.pathname === '/api/catalog' && request.method === 'GET') {
+      const identity = await verifyGoogleIdentity(request, env)
+      if (!identity || !isAllowedEmail(identity.email, env)) {
+        return errorResponse(request, env, 'Google sign-in is required or this account is not allowed', 401)
+      }
       const collections = await Promise.all(['albums', 'channels', 'models'].map(async (name) => {
         const object = await env.MEDIA_BUCKET.get(`catalog/${name}.json`)
         if (!object) return [name, []]
@@ -190,16 +249,16 @@ export default {
         }
       }))
       return response(request, env, JSON.stringify(Object.fromEntries(collections)), 200, {
-        'Cache-Control': 'public, max-age=60',
+        'Cache-Control': 'private, no-store',
         'Content-Type': 'application/json; charset=utf-8',
+        'Vary': 'Origin, Authorization',
       })
     }
 
     const catalogCollection = validKey(url.pathname, CATALOG_PREFIX)
     if (catalogCollection && request.method === 'POST') {
-      if (!(await isAuthorized(request, env))) {
-        return errorResponse(request, env, 'Cloudflare Access authorization required', 401)
-      }
+      const authorization = await requireGoogleAdmin(request, env)
+      if (authorization.error) return authorization.error
       if (!['albums', 'channels', 'models'].includes(catalogCollection)) {
         return errorResponse(request, env, 'Unknown catalog collection', 404)
       }
@@ -234,9 +293,8 @@ export default {
     }
 
     if (url.pathname === UPLOAD_PREFIX.slice(0, -1) && request.method === 'POST') {
-      if (!(await isAuthorized(request, env))) {
-        return errorResponse(request, env, 'Cloudflare Access authorization required', 401)
-      }
+      const authorization = await requireGoogleAdmin(request, env)
+      if (authorization.error) return authorization.error
       const contentLength = Number(request.headers.get('Content-Length'))
       if (contentLength > MAX_UPLOAD_SIZE + 1024 * 1024) {
         return errorResponse(request, env, 'Image exceeds the 25 MB upload limit', 413)
@@ -281,9 +339,8 @@ export default {
     }
 
     if (url.pathname === `${UPLOAD_PREFIX.slice(0, -1)}/delete` && request.method === 'POST') {
-      if (!(await isAuthorized(request, env))) {
-        return errorResponse(request, env, 'Cloudflare Access authorization required', 401)
-      }
+      const authorization = await requireGoogleAdmin(request, env)
+      if (authorization.error) return authorization.error
       let form
       try {
         form = await request.formData()
@@ -302,9 +359,8 @@ export default {
 
     const albumId = validKey(url.pathname, ALBUM_PREFIX)
     if (albumId && albumId.endsWith('/delete') && request.method === 'POST') {
-      if (!(await isAuthorized(request, env))) {
-        return errorResponse(request, env, 'Cloudflare Access authorization required', 401)
-      }
+      const authorization = await requireGoogleAdmin(request, env)
+      if (authorization.error) return authorization.error
       const id = albumId.slice(0, -'/delete'.length)
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) {
         return errorResponse(request, env, 'Invalid album identifier', 400)

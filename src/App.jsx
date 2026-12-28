@@ -9,6 +9,9 @@ import Album from './pages/Album'
 import Category from './pages/Category'
 import Search from './pages/Search'
 import { AppContext, StudioLibraryProvider } from './contexts/AppContext'
+import { useGoogleAuth } from './contexts/GoogleAuthContext'
+import { GoogleAuthProvider } from './contexts/GoogleAuthProvider'
+import GoogleSignIn from './components/auth/GoogleSignIn'
 import Admin from './pages/Admin'
 import Browse from './pages/Browse'
 import Channel from './pages/Channel'
@@ -23,6 +26,15 @@ function applyThemeToDOM(theme) {
 }
 
 export default function App() {
+  return (
+    <GoogleAuthProvider>
+      <AuthenticatedApp />
+    </GoogleAuthProvider>
+  )
+}
+
+function AuthenticatedApp() {
+  const { user } = useGoogleAuth()
   const [theme, setThemeState] = useState(
     () => localStorage.getItem('site-theme') || 'light'
   )
@@ -43,12 +55,14 @@ export default function App() {
     return () => mq.removeEventListener('change', handler)
   }, [theme])
 
+  if (!user) return <GoogleSignIn />
+
   return (
     <StudioLibraryProvider>
       <AppContext.Provider value={{ theme, setTheme }}>
         <BrowserRouter>
           <Routes>
-            <Route path="/admin/*" element={<Admin />} />
+            <Route path="/admin/*" element={<AdminRoute />} />
             <Route path="*" element={
               <Layout>
                 <Routes>
@@ -73,5 +87,20 @@ export default function App() {
         </BrowserRouter>
       </AppContext.Provider>
     </StudioLibraryProvider>
+  )
+}
+
+function AdminRoute() {
+  const { isAdmin, signOut } = useGoogleAuth()
+  if (isAdmin) return <Admin />
+  return (
+    <main className="google-signin-page">
+      <section className="google-signin-card">
+        <span className="google-signin-eyebrow">STUDIO ACCESS</span>
+        <h1>Admin access only<span>.</span></h1>
+        <p>This Google account can browse the gallery but can’t manage its content.</p>
+        <button type="button" className="login-button" onClick={signOut}>Sign out</button>
+      </section>
+    </main>
   )
 }

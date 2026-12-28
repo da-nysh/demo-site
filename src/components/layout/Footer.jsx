@@ -46,7 +46,7 @@ export default function Footer() {
       </div>
       <div className="footer-bottom">
         <p>All models on this website are 18 years of age or older.</p>
-        <p>&copy; 2026 Free Porn Pics. All rights reserved.</p>
+        <p>&copy; 2026 XOXO. All rights reserved.</p>
       </div>
     </footer>
   )

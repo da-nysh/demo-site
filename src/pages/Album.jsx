@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useStudioLibrary } from '../contexts/AppContext'
+import AuthenticatedImage from '../components/shared/AuthenticatedImage'
 
 export default function Album() {
   const { id } = useParams()
@@ -11,7 +12,7 @@ export default function Album() {
   const album = studioAlbum ? {
     id,
     title: studioAlbum.name,
-    paysite: 'PornPics Studio',
+    paysite: 'XOXO Studio',
     tags: ['studio', 'uploaded'],
     added: studioAlbum.date,
     views: `${studioAlbum.photos} photos`,
@@ -64,7 +65,7 @@ export default function Album() {
               className="album-thumb"
               onClick={() => setLightboxImg(img.url)}
             >
-              <img src={img.thumb} alt={`Photo ${img.id}`} loading="lazy" />
+              <AuthenticatedImage src={img.thumb} alt={`Photo ${img.id}`} loading="lazy" />
             </div>
           ))}
         </div>
@@ -73,7 +74,7 @@ export default function Album() {
         {lightboxImg && (
           <div className="lightbox" onClick={() => setLightboxImg(null)}>
             <button className="lightbox-close" onClick={() => setLightboxImg(null)}>✕</button>
-            <img src={lightboxImg} alt="Full size" onClick={e => e.stopPropagation()} />
+            <AuthenticatedImage src={lightboxImg} alt="Full size" onClick={e => e.stopPropagation()} />
           </div>
         )}
 
@@ -86,7 +87,7 @@ export default function Album() {
             {relatedGalleries.map(photo => (
               <div key={photo.id} className="thumb">
                 <Link to={photo.link}>
-                  <img src={photo.image} alt={photo.title} loading="lazy" />
+                  <AuthenticatedImage src={photo.image} alt={photo.title} loading="lazy" />
                 </Link>
                 <Link to={photo.link} className="thumb-title">{photo.title}</Link>
               </div>

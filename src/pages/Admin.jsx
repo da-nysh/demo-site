@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { deleteAlbumMedia, deleteMediaObject, loadCatalog, mediaAuthorizationUrl, saveCatalog, uploadMedia } from '../services/media'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { deleteAlbumMedia, deleteMediaObject, loadCatalog, saveCatalog, uploadMedia } from '../services/media'
+import { useGoogleAuth } from '../contexts/GoogleAuthContext'
+import AuthenticatedImage from '../components/shared/AuthenticatedImage'
 import './Admin.css'
 
 const seedAlbums = []
@@ -8,52 +10,8 @@ const seedChannels = []
 
 const seedModels = []
 
-const storageKeys = {
-  albums: 'media-admin-albums',
-  channels: 'media-admin-channels',
-  models: 'media-admin-models',
-}
-
-const serializeAlbums = JSON.stringify
-
-function useStoredCollection(key, initialValue, serialize = JSON.stringify) {
-  const [items, setItems] = useState(() => {
-    try {
-      const stored = localStorage.getItem(key)
-      if (!stored) return initialValue
-      const parsed = JSON.parse(stored)
-      if (!Array.isArray(parsed)) return initialValue
-      const cleaned = parsed.filter((item) => (
-        item &&
-        typeof item === 'object' &&
-        !/picsum\.photos|upload-placeholder/i.test(JSON.stringify(item)) &&
-        !/^(a[1-6]|c[1-4]|m[1-4])$/.test(String(item.id))
-      ))
-      if (cleaned.length !== parsed.length) localStorage.setItem(key, JSON.stringify(cleaned))
-      return cleaned
-    } catch (error) {
-      console.error(`Could not load ${key} from browser storage.`, error)
-      return initialValue
-    }
-  })
-  const itemsRef = useRef(items)
-  const [storageError, setStorageError] = useState(false)
-
-  const update = useCallback((nextItems) => {
-    const next = typeof nextItems === 'function' ? nextItems(itemsRef.current) : nextItems
-    itemsRef.current = next
-    setItems(next)
-    try {
-      localStorage.setItem(key, serialize(next))
-      window.dispatchEvent(new CustomEvent('studio-library-change'))
-      setStorageError(false)
-    } catch (error) {
-      console.error(`Could not save ${key} to browser storage.`, error)
-      setStorageError(true)
-    }
-  }, [key, serialize])
-
-  return [items, update, storageError]
+function useCollection(initialValue) {
+  return useState(initialValue)
 }
 
 const iconPaths = {
@@ -86,9 +44,10 @@ function formatCount(value) {
 }
 
 export default function Admin() {
-  const [albums, setAlbums, albumsStorageError] = useStoredCollection(storageKeys.albums, seedAlbums, serializeAlbums)
-  const [channels, setChannels, channelsStorageError] = useStoredCollection(storageKeys.channels, seedChannels)
-  const [models, setModels, modelsStorageError] = useStoredCollection(storageKeys.models, seedModels)
+  const [albums, setAlbums] = useCollection(seedAlbums)
+  const [channels, setChannels] = useCollection(seedChannels)
+  const [models, setModels] = useCollection(seedModels)
+  const { token, user, signOut } = useGoogleAuth()
   const [section, setSection] = useState('Overview')
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(null)
@@ -121,7 +80,7 @@ export default function Admin() {
 
   useEffect(() => {
     let cancelled = false
-    loadCatalog()
+    loadCatalog(token)
       .then((catalog) => {
         if (cancelled) return
         setAlbums(Array.isArray(catalog.albums) ? catalog.albums : [])
@@ -134,12 +93,12 @@ export default function Admin() {
         setMediaStorageError(true)
       })
     return () => { cancelled = true }
-  }, [setAlbums, setChannels, setModels])
+  }, [setAlbums, setChannels, setModels, token])
 
   const filteredAlbums = useMemo(() => albums.filter((album) => album.name.toLowerCase().includes(query.toLowerCase())), [albums, query])
   const filteredChannels = useMemo(() => channels.filter((channel) => `${channel.name} ${channel.category}`.toLowerCase().includes(query.toLowerCase())), [channels, query])
   const filteredModels = useMemo(() => models.filter((model) => `${model.name} ${model.handle}`.toLowerCase().includes(query.toLowerCase())), [models, query])
-  const storageError = albumsStorageError || channelsStorageError || modelsStorageError || mediaStorageError
+  const storageError = mediaStorageError
 
   function navigate(nextSection) {
     setSection(nextSection)
@@ -177,7 +136,7 @@ export default function Admin() {
       ? current.map((item) => item.id === id ? next : item)
       : [next, ...current]
     try {
-      await saveCatalog(collection, records)
+      await saveCatalog(collection, records, token)
     } catch (error) {
       console.error(`Could not save the ${collection} catalog.`, error)
       setMediaStorageError(true)
@@ -197,8 +156,8 @@ export default function Admin() {
     const current = kind === 'album' ? albums : kind === 'channel' ? channels : models
     const records = current.filter((entry) => entry.id !== item.id)
     try {
-      await saveCatalog(collection, records)
-      if (kind === 'album') await deleteAlbumMedia(item.id)
+      await saveCatalog(collection, records, token)
+      if (kind === 'album') await deleteAlbumMedia(item.id, token)
     } catch (error) {
       console.error(`Could not delete the ${kind}.`, error)
       setMediaStorageError(true)
@@ -243,7 +202,7 @@ export default function Admin() {
     let records
     try {
       for (const { file } of selectedFiles) {
-        uploadedAssets.push({ file, ...await uploadMedia(file, albumId) })
+        uploadedAssets.push({ file, ...await uploadMedia(file, albumId, token) })
       }
       const images = uploadedAssets.map(({ key, url }) => ({ id: key, key, thumb: url, url }))
       records = uploadMode === 'existing'
@@ -268,10 +227,10 @@ export default function Admin() {
             status: 'Draft',
             date: 'Just now',
           }, ...albums]
-      await saveCatalog('albums', records)
+      await saveCatalog('albums', records, token)
     } catch (error) {
       console.error('Could not save uploaded images to R2.', error)
-      await Promise.all(uploadedAssets.map(({ key }) => deleteMediaObject(key).catch((cleanupError) => {
+      await Promise.all(uploadedAssets.map(({ key }) => deleteMediaObject(key, token).catch((cleanupError) => {
         console.error(`Could not clean up uploaded image ${key}.`, cleanupError)
       })))
       setMediaStorageError(true)
@@ -315,7 +274,7 @@ export default function Admin() {
         </a>
         <div className="admin-workspace">
           <div className="workspace-avatar">P</div>
-          <div><strong>PornPics Studio</strong><span>Workspace</span></div>
+          <div><strong>XOXO Studio</strong><span>Workspace</span></div>
           <Icon name="chevron" size={15} />
         </div>
         <div className="sidebar-label">WORKSPACE</div>
@@ -351,12 +310,12 @@ export default function Admin() {
               <kbd>⌘ K</kbd>
             </label>
             <a className="view-site-link" href="/">View site <Icon name="arrow" size={15} /></a>
-            <button type="button" className="admin-profile" aria-label="Signed in as Studio Owner"><span>SO</span></button>
+            <button type="button" className="admin-profile" onClick={signOut} aria-label={`Sign out ${user.email}`} title={`Sign out ${user.email}`}><span>{user.email.slice(0, 2).toUpperCase()}</span></button>
           </div>
         </header>
 
         <div className="admin-content">
-          {storageError && <div className="storage-warning" role="status">Some changes could not be persisted. Check your browser storage and Cloudflare Access connection, then retry.</div>}
+          {storageError && <div className="storage-warning" role="status">The R2 catalog could not be updated. Check your connection and Google sign-in, then retry.</div>}
           {section === 'Overview' && (
             <Overview albums={albums} channels={channels} models={models} onNavigate={navigate} onUpload={openUpload} onEdit={(item) => openEntityForm('album', item)} />
           )}
@@ -375,7 +334,6 @@ export default function Admin() {
       {modal === 'upload' && (
         <Modal title="Add to your library" description="Bring your latest photos into the studio." onClose={() => { if (isSaving) return; selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]); setModal(null) }} wide>
           <form className="admin-form upload-form" onSubmit={saveUpload}>
-            <a className="text-link" href={mediaAuthorizationUrl()} target="_blank" rel="noreferrer">Connect Cloudflare Access for uploads <Icon name="arrow" size={14} /></a>
             <div className="upload-mode-switch" role="tablist" aria-label="Upload destination">
               <button type="button" role="tab" aria-selected={uploadMode === 'new'} className={uploadMode === 'new' ? 'is-active' : ''} onClick={() => setUploadMode('new')}>Create an album</button>
               <button type="button" role="tab" aria-selected={uploadMode === 'existing'} className={uploadMode === 'existing' ? 'is-active' : ''} onClick={() => setUploadMode('existing')}>Add to an album</button>
@@ -423,7 +381,7 @@ export default function Admin() {
             if (!name) return
             const records = albums.map((album) => album.id === editingItem.id ? { ...album, name, status: String(form.get('status')) } : album)
             try {
-              await saveCatalog('albums', records)
+              await saveCatalog('albums', records, token)
             } catch (error) {
               console.error('Could not publish album changes to R2.', error)
               setMediaStorageError(true)
@@ -468,7 +426,7 @@ function Overview({ albums, channels, models, onNavigate, onUpload, onEdit }) {
       </section>
       <section className="recent-section">
         <div className="section-heading"><div><span className="eyebrow">FRESH FROM YOUR LIBRARY</span><h2>Recently updated</h2></div><button type="button" className="text-link" onClick={() => onNavigate('Albums')}>All albums <Icon name="arrow" size={14} /></button></div>
-        <div className="recent-grid">{albums.slice(0, 3).map((album) => <button type="button" className="recent-card" key={album.id} onClick={() => onEdit(album)}><div className="recent-card-image">{album.cover ? <img src={album.cover} alt="" /> : <span className="card-placeholder" aria-label={album.name}>{album.name.charAt(0)}</span>}<span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><span className="recent-card-action"><Icon name="arrow" size={15} /></span></div><div className="recent-card-info"><div><strong>{album.name}</strong><span>{album.photos} photos · {album.date}</span></div><Icon name="chevron" size={16} /></div></button>)}</div>
+        <div className="recent-grid">{albums.slice(0, 3).map((album) => <button type="button" className="recent-card" key={album.id} onClick={() => onEdit(album)}><div className="recent-card-image">{album.cover ? <AuthenticatedImage src={album.cover} alt="" /> : <span className="card-placeholder" aria-label={album.name}>{album.name.charAt(0)}</span>}<span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><span className="recent-card-action"><Icon name="arrow" size={15} /></span></div><div className="recent-card-info"><div><strong>{album.name}</strong><span>{album.photos} photos · {album.date}</span></div><Icon name="chevron" size={16} /></div></button>)}</div>
       </section>
       <div className="overview-footer"><span><Icon name="clock" size={15} /> Your studio is up to date</span><button type="button" onClick={() => onNavigate('Channels')}>Manage your channels <Icon name="arrow" size={14} /></button></div>
     </>
@@ -487,7 +445,7 @@ function AlbumSection({ albums, onUpload, onEdit, onDelete }) {
         <button type="button" className="button-primary" onClick={onUpload}><Icon name="plus" size={17} /> New album</button>
       </div>
       <div className="collection-toolbar"><div className="result-count">{albums.length} {albums.length === 1 ? 'album' : 'albums'}</div><span className="sort-select">Recently updated <span>⌄</span></span></div>
-      {albums.length === 0 ? <EmptyState title="No albums found" description="Try a different search or create a new album." action={onUpload} /> : <div className="album-grid">{albums.map((album, index) => <article className="album-card" key={album.id} style={{ '--card-index': index }}><div className="album-cover">{album.cover ? <img src={album.cover} alt="" /> : <span className="card-placeholder" aria-label={album.name}>{album.name.charAt(0)}</span>}<span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><button type="button" className="album-menu" aria-label={`Edit ${album.name}`} onClick={() => onEdit(album)}><Icon name="dots" /></button><div className="album-cover-bottom"><span>{String(album.photos).padStart(2, '0')} <small>PHOTOS</small></span><button type="button" onClick={() => onEdit(album)} aria-label={`Open ${album.name}`}><Icon name="arrow" size={17} /></button></div></div><div className="album-card-info"><div><h3>{album.name}</h3><span><Icon name="clock" size={13} /> {album.date}</span></div><button type="button" className="row-delete" aria-label={`Delete ${album.name}`} onClick={() => onDelete(album)}><Icon name="dots" /></button></div></article>)}</div>}
+      {albums.length === 0 ? <EmptyState title="No albums found" description="Try a different search or create a new album." action={onUpload} /> : <div className="album-grid">{albums.map((album, index) => <article className="album-card" key={album.id} style={{ '--card-index': index }}><div className="album-cover">{album.cover ? <AuthenticatedImage src={album.cover} alt="" /> : <span className="card-placeholder" aria-label={album.name}>{album.name.charAt(0)}</span>}<span className={`status-pill ${album.status === 'Draft' ? 'status-draft' : 'status-published'}`}>{album.status}</span><button type="button" className="album-menu" aria-label={`Edit ${album.name}`} onClick={() => onEdit(album)}><Icon name="dots" /></button><div className="album-cover-bottom"><span>{String(album.photos).padStart(2, '0')} <small>PHOTOS</small></span><button type="button" onClick={() => onEdit(album)} aria-label={`Open ${album.name}`}><Icon name="arrow" size={17} /></button></div></div><div className="album-card-info"><div><h3>{album.name}</h3><span><Icon name="clock" size={13} /> {album.date}</span></div><button type="button" className="row-delete" aria-label={`Delete ${album.name}`} onClick={() => onDelete(album)}><Icon name="dots" /></button></div></article>)}</div>}
     </>
   )
 }
@@ -501,7 +459,7 @@ function EntitySection({ title, description, noun, items, onCreate, onEdit, onDe
         <button type="button" className="button-primary" onClick={onCreate}><Icon name="plus" size={17} /> Add {noun}</button>
       </div>
       <div className="collection-toolbar"><div className="result-count">{items.length} {items.length === 1 ? noun : `${noun}s`}</div><span className="sort-select">Recently added <span>⌄</span></span></div>
-      {items.length === 0 ? <EmptyState title={`No ${noun}s found`} description="Try a different search or add a new profile." action={onCreate} /> : <div className="entity-table-wrap"><table className="entity-table"><thead><tr><th>{isChannel ? 'CHANNEL' : 'MODEL'}</th><th>{isChannel ? 'CATEGORY' : 'HANDLE'}</th><th>ALBUMS</th><th>STATUS</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><div className="entity-name"><img src={item.image} alt="" /><div><strong>{item.name}</strong><span>Added to your studio</span></div></div></td><td><span className="entity-meta">{isChannel ? item.category : item.handle}</span></td><td><span className="entity-albums">{String(item.albums).padStart(2, '0')} <small>albums</small></span></td><td><span className={`entity-status ${item.status === 'Active' || item.status === 'Verified' ? 'is-good' : 'is-pending'}`}><i />{item.status}</span></td><td><div className="entity-actions"><button type="button" onClick={() => onEdit(item)}>Edit</button><button type="button" aria-label={`Delete ${item.name}`} onClick={() => onDelete(item)}><Icon name="dots" /></button></div></td></tr>)}</tbody></table></div>}
+      {items.length === 0 ? <EmptyState title={`No ${noun}s found`} description="Try a different search or add a new profile." action={onCreate} /> : <div className="entity-table-wrap"><table className="entity-table"><thead><tr><th>{isChannel ? 'CHANNEL' : 'MODEL'}</th><th>{isChannel ? 'CATEGORY' : 'HANDLE'}</th><th>ALBUMS</th><th>STATUS</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td><div className="entity-name"><AuthenticatedImage src={item.image} alt="" /><div><strong>{item.name}</strong><span>Added to your studio</span></div></div></td><td><span className="entity-meta">{isChannel ? item.category : item.handle}</span></td><td><span className="entity-albums">{String(item.albums).padStart(2, '0')} <small>albums</small></span></td><td><span className={`entity-status ${item.status === 'Active' || item.status === 'Verified' ? 'is-good' : 'is-pending'}`}><i />{item.status}</span></td><td><div className="entity-actions"><button type="button" onClick={() => onEdit(item)}>Edit</button><button type="button" aria-label={`Delete ${item.name}`} onClick={() => onDelete(item)}><Icon name="dots" /></button></div></td></tr>)}</tbody></table></div>}
     </>
   )
 }

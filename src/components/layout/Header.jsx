@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SearchBar from '../shared/SearchBar'
+import { useGoogleAuth } from '../../contexts/GoogleAuthContext'
 
 export default function Header() {
+  const { user, isAdmin, signOut } = useGoogleAuth()
   const [searchOpen, setSearchOpen] = useState(false)
   const headerRef = useRef(null)
 
@@ -20,8 +22,8 @@ export default function Header() {
     <header className="header" ref={headerRef}>
       <div className="header-section">
         <div className="logo-section">
-          <Link to="/" className="logo-link" aria-label="PornPics home">
-            <img className="logo-image" src="/pornpics-logo.svg" alt="PornPics" />
+          <Link to="/" className="logo-link" aria-label="XOXO home">
+            <img className="logo-image" src="/pornpics-logo.svg" alt="XOXO" />
           </Link>
         </div>
         <button
@@ -43,7 +45,8 @@ export default function Header() {
 
         <div className="header-actions">
           <div className="login-section active">
-            <Link to="/admin" className="login-button">Studio</Link>
+            {isAdmin && <Link to="/admin" className="login-button">Studio</Link>}
+            <button type="button" className="login-button" onClick={signOut} aria-label={`Sign out ${user.email}`}>Sign out</button>
           </div>
 
           <div className="user-section">

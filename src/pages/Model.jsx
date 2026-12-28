@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom'
 import { useStudioLibrary } from '../contexts/AppContext'
+import AuthenticatedImage from '../components/shared/AuthenticatedImage'
 
 export default function Model() {
   const { slug } = useParams()
@@ -40,7 +41,7 @@ export default function Model() {
         {/* Model profile */}
         <div className="model-profile">
           <div className="model-profile-image">
-            {model.image ? <img src={model.image} alt={model.name} /> : <span className="card-placeholder" aria-label={model.name}>{model.name.charAt(0)}</span>}
+            {model.image ? <AuthenticatedImage src={model.image} alt={model.name} /> : <span className="card-placeholder" aria-label={model.name}>{model.name.charAt(0)}</span>}
           </div>
           <div className="model-profile-info">
             <h1 className="model-profile-name">{model.name}</h1>
@@ -63,7 +64,7 @@ export default function Model() {
             {model.galleries_list.map(g => (
               <div key={g.id} className="thumb">
                 <Link to={g.link}>
-                  <img src={g.image} alt={g.title} loading="lazy" />
+                  <AuthenticatedImage src={g.image} alt={g.title} loading="lazy" />
                 </Link>
                 <Link to={g.link} className="thumb-title">{g.title}</Link>
                 <div className="thumb-meta">

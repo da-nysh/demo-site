@@ -1,0 +1,94 @@
+.google-signin-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--pink) 10%, transparent), transparent 36rem),
+    var(--bg2);
+}
+
+.google-signin-card {
+  width: min(100%, 440px);
+  padding: clamp(28px, 6vw, 52px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.google-signin-brand {
+  display: inline-flex;
+  margin: 0 auto 38px;
+}
+
+.google-signin-brand img {
+  width: 136px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.google-signin-eyebrow {
+  color: var(--pink-dark);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .18em;
+}
+
+.google-signin-card h1 {
+  margin: 12px 0;
+  color: var(--text);
+  font-size: clamp(27px, 6vw, 38px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+
+.google-signin-card h1 span { color: var(--pink); }
+
+.google-signin-card > p {
+  margin: 0 auto;
+  max-width: 300px;
+  color: var(--text2);
+  font-size: 15px;
+}
+
+.google-signin-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  margin: 28px auto 16px;
+}
+
+.google-signin-status,
+.google-signin-error {
+  margin: 22px 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg2);
+  color: var(--text2);
+  font-size: 13px;
+}
+
+.google-signin-error {
+  border: 1px solid color-mix(in srgb, #d94444 30%, var(--border));
+  background: color-mix(in srgb, #d94444 8%, var(--bg-card));
+  color: #b42318;
+}
+
+.google-signin-card .google-signin-footnote {
+  margin-top: 22px;
+  font-size: 12px;
+  color: var(--text3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .google-signin-card {
+    animation: sign-in-arrive .45s ease-out both;
+  }
+
+  @keyframes sign-in-arrive {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import ThemeSwitcher from '../shared/ThemeSwitcher'
+import { useGoogleAuth } from '../../contexts/GoogleAuthContext'
 
 const navItems = [
   {
@@ -76,6 +77,7 @@ function NavItem({ item, isActive }) {
 
 export default function Navigation() {
   const location = useLocation()
+  const { isAdmin, signOut } = useGoogleAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   return (
@@ -124,7 +126,8 @@ export default function Navigation() {
         <div id="mobile-navigation" className="mobile-menu" onClick={(e) => e.target === e.currentTarget && setMobileOpen(false)}>
           <div className="mobile-menu__inner">
             <div className="mobile-menu__auth">
-              <Link className="btn-filled" to="/admin" onClick={() => setMobileOpen(false)}>Open Studio</Link>
+              {isAdmin && <Link className="btn-filled" to="/admin" onClick={() => setMobileOpen(false)}>Open Studio</Link>}
+              <button className="btn-filled" type="button" onClick={() => { signOut(); setMobileOpen(false) }}>Sign out</button>
             </div>
             <div className="mobile-menu__divider" />
             <div className="mobile-menu__links">
