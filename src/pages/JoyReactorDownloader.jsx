@@ -12,6 +12,8 @@ const defaultFilters = {
   sizeUnit: 'KB',
 }
 
+const localScannerUrl = 'http://127.0.0.1:8787'
+
 async function readApiJson(response) {
   const contentType = response.headers.get('content-type') || ''
   if (!contentType.toLowerCase().includes('json')) {
@@ -54,7 +56,7 @@ function formatBytes(bytes) {
 
 function previewUrl(imageUrl) {
   try {
-    return `/api/preview?${new URLSearchParams({ url: imageUrl })}`
+    return `${localScannerUrl}/api/preview?${new URLSearchParams({ url: imageUrl })}`
   } catch {
     return ''
   }
@@ -186,7 +188,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     setSelected(new Set())
     setPreviews(new Set())
     try {
-      const response = await fetch('/api/scan', {
+      const response = await fetch(`${localScannerUrl}/api/scan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, startPage, endPage }),
@@ -203,7 +205,9 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
       const nextHistory = [url, ...history.filter((item) => item !== url)].slice(0, 12)
       persistList('joyreactor-url-history', nextHistory, setHistory)
     } catch (error) {
-      setStatus(error.message || 'Could not scan this JoyReactor page.')
+      setStatus(error instanceof TypeError
+        ? 'Start the local scanner with: npm --prefix site run dev:api'
+        : (error.message || 'Could not scan this JoyReactor page.'))
       setStatusType('error')
     } finally {
       setLoading(false)
