@@ -34,7 +34,7 @@ export default function App() {
 }
 
 function AuthenticatedApp() {
-  const { user } = useGoogleAuth()
+  const { user, isAuthLoading } = useGoogleAuth()
   const [theme, setThemeState] = useState(
     () => localStorage.getItem('site-theme') || 'light'
   )
@@ -55,6 +55,13 @@ function AuthenticatedApp() {
     return () => mq.removeEventListener('change', handler)
   }, [theme])
 
+  if (isAuthLoading) {
+    return (
+      <main className="google-signin-page">
+        <section className="google-signin-card" role="status">Restoring your session…</section>
+      </main>
+    )
+  }
   if (!user) return <GoogleSignIn />
 
   return (

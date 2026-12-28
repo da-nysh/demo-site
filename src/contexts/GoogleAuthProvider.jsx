@@ -7,7 +7,40 @@ export function GoogleAuthProvider({ children }) {
   const [configError, setConfigError] = useState('')
   const [isConfigLoading, setIsConfigLoading] = useState(true)
   const [session, setSession] = useState(null)
+  const [isAuthLoading, setIsAuthLoading] = useState(
+    () => Boolean(window.sessionStorage.getItem('google-credential')),
+  )
   const [authError, setAuthError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    const credential = window.sessionStorage.getItem('google-credential')
+    if (!credential) {
+      return undefined
+    }
+
+    verifyGoogleCredential(credential)
+      .then((user) => {
+        if (!active) return
+        if (user.expiresAt <= Date.now()) {
+          window.sessionStorage.removeItem('google-credential')
+          return
+        }
+        setSession({ credential, user })
+      })
+      .catch((error) => {
+        console.error('Could not restore the Google sign-in session.', error)
+        if (!active) return
+        if (error.status === 401 || error.status === 403) {
+          window.sessionStorage.removeItem('google-credential')
+        }
+        setAuthError(error.message)
+      })
+      .finally(() => {
+        if (active) setIsAuthLoading(false)
+      })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -29,6 +62,7 @@ export function GoogleAuthProvider({ children }) {
     setAuthError('')
     try {
       const user = await verifyGoogleCredential(credential)
+      window.sessionStorage.setItem('google-credential', credential)
       setSession({ credential, user })
       return user
     } catch (error) {
@@ -42,6 +76,7 @@ export function GoogleAuthProvider({ children }) {
 
   const signOut = useCallback(() => {
     window.google?.accounts?.id?.disableAutoSelect()
+    window.sessionStorage.removeItem('google-credential')
     setSession(null)
     setAuthError('')
   }, [])
@@ -57,6 +92,7 @@ export function GoogleAuthProvider({ children }) {
     googleClientId,
     configError,
     isConfigLoading,
+    isAuthLoading,
     token: session?.credential || '',
     user: session?.user || null,
     isAdmin: Boolean(session?.user.isAdmin),
@@ -64,7 +100,7 @@ export function GoogleAuthProvider({ children }) {
     clearAuthError,
     signIn,
     signOut,
-  }), [googleClientId, configError, isConfigLoading, session, authError, clearAuthError, signIn, signOut])
+  }), [googleClientId, configError, isConfigLoading, isAuthLoading, session, authError, clearAuthError, signIn, signOut])
 
   return <GoogleAuthContext.Provider value={value}>{children}</GoogleAuthContext.Provider>
 }

@@ -29,7 +29,9 @@ async function readJsonResponse(response) {
       const body = await response.json()
       if (body.error) message = body.error
     }
-    throw new Error(message)
+    const error = new Error(message)
+    error.status = response.status
+    throw error
   }
   if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
     throw new Error('The media gateway returned an unexpected response.')
