@@ -248,24 +248,7 @@ app.post('/api/scan', async (req, res) => {
       await new Promise((resolve) => setTimeout(resolve, 120))
     }
 
-    const discovered = [...images.values()]
-    await Promise.all(
-      discovered.map(async (image) => {
-        try {
-          const imageUrl = assertReactorUrl(image.url).toString()
-          const head = await fetchReactorUrl(imageUrl, {
-            method: 'HEAD',
-            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
-          })
-          const length = Number(head.headers.get('content-length'))
-          if (Number.isFinite(length) && length > 0) image.bytes = length
-        } catch {
-          // Content-Length is optional; image dimensions are available through the preview endpoint.
-        }
-      }),
-    )
-
-    res.json({ images: discovered })
+    res.json({ images: [...images.values()] })
   } catch (error) {
     const message = /fetch failed|ENOTFOUND|EAI_AGAIN/i.test(error.message)
       ? 'Could not reach Joyreactor. Check your internet/DNS or try https://joyreactor.cc/'

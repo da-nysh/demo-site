@@ -526,6 +526,15 @@
   object-fit: cover;
 }
 
+.reactor-image-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: #92948e;
+  font-size: 10px;
+}
+
 .reactor-image-check {
   position: absolute;
   top: 8px;
@@ -583,6 +592,16 @@
 .reactor-image-info > span {
   color: #92948e;
   font-size: 8px;
+}
+
+.reactor-preview-toggle {
+  width: fit-content;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--admin-pink-deep, #b35f7b);
+  font-size: 9px;
+  cursor: pointer;
 }
 
 .reactor-empty {

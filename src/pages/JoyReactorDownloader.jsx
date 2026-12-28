@@ -92,6 +92,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
   const [endPage, setEndPage] = useState(3)
   const [images, setImages] = useState([])
   const [selected, setSelected] = useState(new Set())
+  const [previews, setPreviews] = useState(new Set())
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('info')
   const [loading, setLoading] = useState(false)
@@ -183,6 +184,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     setStatusType('info')
     setImages([])
     setSelected(new Set())
+    setPreviews(new Set())
     try {
       const response = await fetch('/api/scan', {
         method: 'POST',
@@ -356,6 +358,15 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     })
   }
 
+  function togglePreview(imageUrl) {
+    setPreviews((current) => {
+      const next = new Set(current)
+      if (next.has(imageUrl)) next.delete(imageUrl)
+      else next.add(imageUrl)
+      return next
+    })
+  }
+
   function toggleAllVisible() {
     setSelected((current) => {
       const next = new Set(current)
@@ -518,7 +529,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
                   aria-label={`${selected.has(image.url) ? 'Deselect' : 'Select'} ${image.name}`}
                   aria-pressed={selected.has(image.url)}
                 >
-                  <img
+                  {previews.has(image.url) ? <img
                     src={previewUrl(image.url)}
                     alt={image.name}
                     loading="lazy"
@@ -534,13 +545,16 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
                       setStatus(`Could not load image preview for ${image.name}.`)
                       setStatusType('error')
                     }}
-                  />
+                  /> : <span className="reactor-image-placeholder">Preview not loaded</span>}
                   <span className="reactor-image-check">{selected.has(image.url) ? '✓' : ''}</span>
                   <span className="reactor-image-meta">{image.width && image.height ? `${image.width} × ${image.height}` : 'Loading dimensions…'}</span>
                 </button>
                 <div className="reactor-image-info">
                   <strong title={image.name}>{image.name}</strong>
                   <span>{image.width && image.height ? `${image.width} × ${image.height}px` : 'Dimensions loading…'} · {formatBytes(image.bytes)}</span>
+                  <button type="button" className="reactor-preview-toggle" onClick={() => togglePreview(image.url)}>
+                    {previews.has(image.url) ? 'Hide preview' : 'Load preview'}
+                  </button>
                 </div>
               </article>
             ))}
