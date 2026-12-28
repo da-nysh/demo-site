@@ -4,9 +4,12 @@ A responsive photo-gallery application built with React, React Router, and Vite.
 
 ## Getting started
 
+From the repository root, install the site dependencies and run the site with
+its downloader API:
+
 ```sh
-npm install
-npm run dev
+npm --prefix site install
+npm run dev:site
 ```
 
 ## Build
@@ -20,6 +23,17 @@ npm run build
 Open `/admin` to manage albums, channels, and model profiles. Dashboard records
 are stored in the `demo-site-media` R2 bucket through the Worker. Only the
 configured Studio admin email can change the catalog or upload/delete media.
+
+The admin dashboard also includes a JoyReactor image downloader. It scans
+allowed JoyReactor/Reactor URLs through the Node API in `../server.js`. The
+server fetches reduced-size previews and full-resolution imports, and sends
+imports directly to the authenticated media Worker. The browser only receives
+preview images; full-resolution import bytes never pass through it. In local
+development the Node API uses the local machine’s network; production must run
+the Node API on the hosted server for scraping to use that server’s network
+instead. `npm run dev:site` starts the local API on port 8788 alongside Vite.
+Production hosting must route `/api/scan`, `/api/preview`, `/api/download`, and
+`/api/import` to the Node API.
 
 ## Google sign-in
 
