@@ -71,7 +71,7 @@ export default function GoogleSignIn() {
     <main className="google-signin-page">
       <section className="google-signin-card" aria-labelledby="google-signin-title">
         <a className="google-signin-brand" href="/" aria-label="XOXO home">
-          <img src="/pornpics-logo.svg" alt="XOXO" />
+          <img src="/npics-logo.svg" alt="XOXO" />
         </a>
         <span className="google-signin-eyebrow">MEMBER ACCESS</span>
         <h1 id="google-signin-title">Sign in to continue<span>.</span></h1>

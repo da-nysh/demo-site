@@ -28,7 +28,7 @@ export default function Category() {
     <div className="page page-category">
       <div className="container">
         <div className="category-page-heading">
-          <h1 className="page-title">{category.name} Porn Pics</h1>
+          <h1 className="page-title">{category.name} n Pics</h1>
           <label className="category-sort">
             <select
               className="category-sort-select"

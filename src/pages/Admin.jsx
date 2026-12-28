@@ -118,7 +118,7 @@ export default function Admin() {
     const search = albumSearchQuery.trim().toLowerCase()
     if (!search) return albums
     return albums.filter((album) => {
-      const modelNames = Array.isArray(album.pornstars) ? album.pornstars : []
+      const modelNames = Array.isArray(album.nstars) ? album.nstars : []
       const albumMatches = String(album.name || '').toLowerCase().includes(search)
         || modelNames.some((name) => String(name).toLowerCase().includes(search))
       const modelMatches = models.some((model) => (
@@ -310,7 +310,7 @@ export default function Admin() {
             imageAssetId: images[0].key,
             imageAssetIds: images.map(({ key }) => key),
             photos: uploadedAssets.length,
-            pornstars: parseCommaSeparatedValues(form.get('pornstars')),
+            nstars: parseCommaSeparatedValues(form.get('nstars')),
             tags: parseCommaSeparatedValues(form.get('tags')),
             channelId: channel?.id || '',
             channelName: channel?.name || '',
@@ -437,9 +437,9 @@ export default function Admin() {
                 <label className="form-field"><span>Album name <i>*</i></span><input name="albumName" placeholder="e.g. A little bit of summer" required /></label>
                 <div className="upload-metadata-grid">
                   <label className="form-field">
-                    <span>Pornstar name(s)</span>
-                    <input name="pornstars" list="upload-pornstar-options" placeholder="Separate names with commas" />
-                    <datalist id="upload-pornstar-options">
+                    <span>nstar name(s)</span>
+                    <input name="nstars" list="upload-nstar-options" placeholder="Separate names with commas" />
+                    <datalist id="upload-nstar-options">
                       {models.map((model) => <option key={model.id} value={model.name} />)}
                     </datalist>
                   </label>
@@ -489,7 +489,7 @@ export default function Admin() {
                       ><Icon name="chevron" size={16} /></button>
                       <div className="album-picker-list" role="radiogroup" aria-label="Choose an album" aria-required="true" ref={albumPickerRef}>
                         {filteredUploadAlbums.map((album) => {
-                          const modelNames = Array.isArray(album.pornstars) ? album.pornstars : []
+                          const modelNames = Array.isArray(album.nstars) ? album.nstars : []
                           const photoCount = album.photos ?? album.images?.length ?? 0
                           return (
                             <label className={`album-picker-option${selectedAlbum === album.id ? ' is-selected' : ''}`} key={album.id}>
@@ -860,7 +860,7 @@ function Modal({ title, description, onClose, children, wide = false }) {
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section className={`admin-modal${wide ? ' admin-modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div className="modal-heading"><div><span className="eyebrow">PORN PICS STUDIO</span><h2 id="modal-title">{title}</h2><p>{description}</p></div><button type="button" className="icon-button" aria-label="Close dialog" onClick={onClose}><Icon name="close" /></button></div>
+        <div className="modal-heading"><div><span className="eyebrow">n PICS STUDIO</span><h2 id="modal-title">{title}</h2><p>{description}</p></div><button type="button" className="icon-button" aria-label="Close dialog" onClick={onClose}><Icon name="close" /></button></div>
         {children}
       </section>
     </div>

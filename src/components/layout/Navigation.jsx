@@ -16,7 +16,7 @@ const navItems = [
     ],
   },
   { label: 'Tags', to: '/tags' },
-  { label: 'Pornstars', to: '/pornstars' },
+  { label: 'nstars', to: '/nstars' },
   { label: 'Creators', to: '/creators' },
   { label: 'Channels', to: '/channels' },
   { label: 'Videos', to: '/videos' },

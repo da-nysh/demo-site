@@ -36,7 +36,7 @@ export default function Channels() {
       <div className="container">
 
         <div className="page-header">
-          <h1 className="page-title">Top Porn Channels</h1>
+          <h1 className="page-title">Top n Channels</h1>
           <p className="page-desc">
             Browse channels and collections managed in your Studio library.
           </p>

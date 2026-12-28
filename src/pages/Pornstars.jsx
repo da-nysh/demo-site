@@ -5,7 +5,7 @@ import { useStudioLibrary } from '../contexts/AppContext'
 const LETTERS = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','#']
 const SORTS = ['Most Popular', 'A-Z', 'Most Galleries', 'Newest']
 
-export default function Pornstars() {
+export default function nstars() {
   const [sort, setSort] = useState('Most Popular')
   const [activeLetter, setActiveLetter] = useState(null)
   const { models } = useStudioLibrary()
@@ -29,11 +29,11 @@ export default function Pornstars() {
   })
 
   return (
-    <div className="page page-pornstars">
+    <div className="page page-nstars">
       <div className="container">
 
         <div className="page-header">
-          <h1 className="page-title">Best Pornstars</h1>
+          <h1 className="page-title">Best nstars</h1>
           <p className="page-desc">
             Browse model profiles managed in your Studio library.
           </p>

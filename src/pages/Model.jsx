@@ -20,7 +20,7 @@ export default function Model() {
   if (!model) {
     return (
       <div className="page page-model"><div className="container">
-        <div className="empty-state"><h1>Model unavailable</h1><p>This profile does not exist or is no longer active.</p><Link className="btn-filled" to="/pornstars">Browse models</Link></div>
+        <div className="empty-state"><h1>Model unavailable</h1><p>This profile does not exist or is no longer active.</p><Link className="btn-filled" to="/nstars">Browse models</Link></div>
       </div></div>
     )
   }
@@ -33,7 +33,7 @@ export default function Model() {
         <nav className="breadcrumb">
           <Link to="/">Home</Link>
           <span className="breadcrumb-sep">/</span>
-          <Link to="/pornstars">Pornstars</Link>
+          <Link to="/nstars">nstars</Link>
           <span className="breadcrumb-sep">/</span>
           <span className="breadcrumb-current">{model.name}</span>
         </nav>

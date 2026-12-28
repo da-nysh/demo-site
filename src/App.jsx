@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import Home from './pages/Home'
 import Channels from './pages/Channels'
-import Pornstars from './pages/Pornstars'
+import nstars from './pages/nstars'
 import Model from './pages/Model'
 import Album from './pages/Album'
 import Category from './pages/Category'
@@ -70,8 +70,8 @@ function AuthenticatedApp() {
                   <Route path="/" element={<Home />} />
                   <Route path="/channels" element={<Channels />} />
                   <Route path="/channel/:slug" element={<Channel />} />
-                  <Route path="/pornstars" element={<Pornstars />} />
-                  <Route path="/pornstars/:slug" element={<Model />} />
+                  <Route path="/nstars" element={<nstars />} />
+                  <Route path="/nstars/:slug" element={<Model />} />
                   <Route path="/model/:slug" element={<Model />} />
                   <Route path="/creators" element={<Browse mode="creators" />} />
                   <Route path="/videos" element={<Browse mode="videos" />} />

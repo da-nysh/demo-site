@@ -21,7 +21,7 @@ export default function Album() {
     title: studioAlbum.name,
     paysite: 'XOXO Studio',
     tags: Array.isArray(studioAlbum.tags) ? studioAlbum.tags : ['studio', 'uploaded'],
-    pornstars: Array.isArray(studioAlbum.pornstars) ? studioAlbum.pornstars : [],
+    nstars: Array.isArray(studioAlbum.nstars) ? studioAlbum.nstars : [],
     channelName: studioAlbum.channelName || '',
     added: studioAlbum.date,
     views: `${studioAlbum.photos} photos`,
@@ -169,9 +169,9 @@ export default function Album() {
             <span className="album-views">{album.views} views</span>
             <span className="album-added">{album.added}</span>
           </div>
-          {(album.pornstars.length > 0 || album.channelName) && (
+          {(album.nstars.length > 0 || album.channelName) && (
             <div className="album-associations">
-              {album.pornstars.length > 0 && <span><strong>Featuring</strong> {album.pornstars.join(', ')}</span>}
+              {album.nstars.length > 0 && <span><strong>Featuring</strong> {album.nstars.join(', ')}</span>}
               {album.channelName && <span><strong>Channel</strong> {album.channelName}</span>}
             </div>
           )}

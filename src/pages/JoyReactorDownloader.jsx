@@ -102,7 +102,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
   const [filters, setFilters] = useState(defaultFilters)
   const [albumMode, setAlbumMode] = useState('new')
   const [newAlbumName, setNewAlbumName] = useState('')
-  const [pornstars, setPornstars] = useState('')
+  const [nstars, setnstars] = useState('')
   const [tags, setTags] = useState('')
   const [selectedAlbumId, setSelectedAlbumId] = useState('')
   const [importing, setImporting] = useState(false)
@@ -321,7 +321,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
             imageAssetId: importedAssets[0].key,
             imageAssetIds: importedAssets.map(({ key }) => key),
             photos: importedImages.length,
-            pornstars: parseNames(pornstars),
+            nstars: parseNames(nstars),
             tags: parseNames(tags),
             channelId: '',
             channelName: '',
@@ -494,7 +494,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
             {albumMode === 'new'
               ? <div className="reactor-album-fields">
                 <label><span>Album name <i>*</i></span><input value={newAlbumName} onChange={(event) => setNewAlbumName(event.target.value)} placeholder="e.g. JoyReactor favorites" /></label>
-                <label><span>Model name(s)</span><input value={pornstars} onChange={(event) => setPornstars(event.target.value)} list="reactor-model-options" placeholder="Separate names with commas" /><datalist id="reactor-model-options">{models.map((model) => <option key={model.id} value={model.name} />)}</datalist></label>
+                <label><span>Model name(s)</span><input value={nstars} onChange={(event) => setnstars(event.target.value)} list="reactor-model-options" placeholder="Separate names with commas" /><datalist id="reactor-model-options">{models.map((model) => <option key={model.id} value={model.name} />)}</datalist></label>
                 <label><span>Tags</span><input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="Separate tags with commas" /></label>
               </div>
               : albums.length > 0

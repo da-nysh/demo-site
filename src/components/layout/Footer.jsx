@@ -22,11 +22,11 @@ export default function Footer() {
           </ul>
         </div>
         <div className="footer-col">
-          <h4>Pornstars</h4>
+          <h4>nstars</h4>
           <ul>
-            <li><Link to="/pornstars">All Pornstars</Link></li>
-            <li><Link to="/pornstars?sort=popular">Most Popular</Link></li>
-            <li><Link to="/pornstars?sort=new">Newest</Link></li>
+            <li><Link to="/nstars">All nstars</Link></li>
+            <li><Link to="/nstars?sort=popular">Most Popular</Link></li>
+            <li><Link to="/nstars?sort=new">Newest</Link></li>
           </ul>
         </div>
         <div className="footer-col">
