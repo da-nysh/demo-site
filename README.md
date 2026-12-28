@@ -18,30 +18,33 @@ npm run build
 ## Studio dashboard
 
 Open `/admin` to manage albums, channels, and model profiles. Dashboard records
-are saved in browser local storage, and images uploaded from the dashboard are
-kept in browser IndexedDB. This is local browser storage, not a server upload;
-the private media gateway below remains read-only.
+are cached in browser local storage. The shared catalog and uploaded image
+objects are stored in the `demo-site-media` R2 bucket through the Worker.
 
-## Private media gateway
+## R2 media gateway
 
-The Cloudflare Worker in `cloudflare/` reads raster images from the private
-`demo-site-media` R2 bucket. Keep the bucket private and protect all Worker
-traffic with a Cloudflare Access application restricted to the owner's email.
-The Worker only accepts `GET` and `HEAD` requests under `/media/`; it does not
-provide uploads, object listing, or public caching.
+Two Workers in `cloudflare/` share the private `demo-site-media` R2 bucket.
+`demo-site-public-media` serves published images and the catalog publicly;
+`demo-site-media-gateway` handles uploads, catalog changes, and deletions
+behind Cloudflare Access. Never enable public access on the R2 bucket itself.
 
-Deploy with Wrangler from this directory after configuring the Worker-level
-Access policy:
+Restrict the Access application on
+`demo-site-media-gateway.dbro39265.workers.dev` to the site owner's identity.
+The Worker verifies the JWT's issuer, audience, expiry, and signature. Its
+Access team domain, audience, allowed browser origins, and public Worker origin
+are configured in the Wrangler files.
+
+Deploy both Workers from this directory:
 
 ```sh
 npx wrangler deploy --config cloudflare/wrangler.jsonc
+npx wrangler deploy --config cloudflare/wrangler.public.jsonc
 ```
 
-Upload image objects directly to R2 using the Cloudflare dashboard. Their keys
-are used after `/media/` in the gateway URL (for example,
-`/media/gallery/cover.jpg`). Do not put R2 credentials in the React app or
-Hostinger. The current gallery still uses placeholder images and is not yet
-connected to this gateway.
+The Studio upload dialog's **Connect Cloudflare Access for uploads** link opens
+the Access-protected authorization check. Once authorized, uploads are sent
+directly to the Worker, which stores them in R2 and publishes the catalog.
+Do not put R2 credentials in the React app or Hostinger.
 
 Run the gateway tests with:
 

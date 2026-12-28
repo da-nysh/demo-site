@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "demo-site-public-media",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "morning-waterfall-906c.cloudflareaccess.com",
+    "ACCESS_AUD": "8c005076a99337a7a98d49d9ac86c08ac75b065b12654974f9a5c28a9119da72",
+    "ALLOWED_ORIGINS": "https://demo123.rewaya-edu.site,http://localhost:5174,http://localhost:5173",
+    "PUBLIC_MEDIA_ORIGIN": "https://demo-site-public-media.dbro39265.workers.dev"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true
+    }
+  },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "demo-site-media"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { deleteAlbumMedia, deleteMediaObject, loadCatalog, mediaAuthorizationUrl, saveCatalog, uploadMedia } from '../services/media'
 import './Admin.css'
 
 const seedAlbums = []
@@ -13,54 +14,7 @@ const storageKeys = {
   models: 'media-admin-models',
 }
 
-const serializeAlbums = (items) => JSON.stringify(items.map((album) => album.cover?.startsWith('blob:') ? { ...album, cover: '' } : album))
-
-function openAssetDatabase() {
-  return new Promise((resolve, reject) => {
-    if (!window.indexedDB) {
-      reject(new Error('IndexedDB is not available in this browser.'))
-      return
-    }
-    const request = window.indexedDB.open('site-studio-uploads', 1)
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains('assets')) request.result.createObjectStore('assets')
-    }
-    request.onerror = () => reject(request.error || new Error('Could not open image storage.'))
-    request.onsuccess = () => resolve(request.result)
-  })
-}
-
-async function storeAsset(file) {
-  const db = await openAssetDatabase()
-  const id = `upload-${Date.now()}-${Math.random().toString(36).slice(2)}`
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('assets', 'readwrite')
-    transaction.objectStore('assets').put(file, id)
-    transaction.oncomplete = () => { db.close(); resolve(id) }
-    transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Could not save an image.')) }
-    transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Image storage was interrupted.')) }
-  })
-}
-
-async function readAsset(id) {
-  const db = await openAssetDatabase()
-  return new Promise((resolve, reject) => {
-    const request = db.transaction('assets', 'readonly').objectStore('assets').get(id)
-    request.onsuccess = () => { db.close(); resolve(request.result || null) }
-    request.onerror = () => { db.close(); reject(request.error || new Error('Could not read an uploaded image.')) }
-  })
-}
-
-async function removeAsset(id) {
-  const db = await openAssetDatabase()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction('assets', 'readwrite')
-    transaction.objectStore('assets').delete(id)
-    transaction.oncomplete = () => { db.close(); resolve() }
-    transaction.onerror = () => { db.close(); reject(transaction.error || new Error('Could not remove an uploaded image.')) }
-    transaction.onabort = () => { db.close(); reject(transaction.error || new Error('Image removal was interrupted.')) }
-  })
-}
+const serializeAlbums = JSON.stringify
 
 function useStoredCollection(key, initialValue, serialize = JSON.stringify) {
   const [items, setItems] = useState(() => {
@@ -72,7 +26,7 @@ function useStoredCollection(key, initialValue, serialize = JSON.stringify) {
       const cleaned = parsed.filter((item) => (
         item &&
         typeof item === 'object' &&
-        !/picsum\.photos|placeholder/i.test(JSON.stringify(item)) &&
+        !/picsum\.photos|upload-placeholder/i.test(JSON.stringify(item)) &&
         !/^(a[1-6]|c[1-4]|m[1-4])$/.test(String(item.id))
       ))
       if (cleaned.length !== parsed.length) localStorage.setItem(key, JSON.stringify(cleaned))
@@ -146,7 +100,6 @@ export default function Admin() {
   const [dragging, setDragging] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [mediaStorageError, setMediaStorageError] = useState(false)
-  const assetUrls = useRef(new Map())
   const searchInputRef = useRef(null)
 
   useEffect(() => {
@@ -168,33 +121,20 @@ export default function Admin() {
 
   useEffect(() => {
     let cancelled = false
-    const missingAssets = albums.filter((album) => album.imageAssetId && !assetUrls.current.has(album.imageAssetId))
-    if (!missingAssets.length) return undefined
-    Promise.all(missingAssets.map(async (album) => ({ id: album.imageAssetId, blob: await readAsset(album.imageAssetId) })))
-      .then((assets) => {
+    loadCatalog()
+      .then((catalog) => {
         if (cancelled) return
-        const loaded = new Map()
-        assets.forEach(({ id, blob }) => {
-          if (!blob) return
-          const url = URL.createObjectURL(blob)
-          assetUrls.current.set(id, url)
-          loaded.set(id, url)
-        })
-        if (loaded.size) {
-          setAlbums((current) => current.map((album) => !album.cover && loaded.has(album.imageAssetId) ? { ...album, cover: loaded.get(album.imageAssetId) } : album))
-        }
+        setAlbums(Array.isArray(catalog.albums) ? catalog.albums : [])
+        setChannels(Array.isArray(catalog.channels) ? catalog.channels : [])
+        setModels(Array.isArray(catalog.models) ? catalog.models : [])
+        setMediaStorageError(false)
       })
       .catch((error) => {
-        console.error('Could not restore uploaded images from browser storage.', error)
+        console.error('Could not load the R2 catalog.', error)
         setMediaStorageError(true)
       })
     return () => { cancelled = true }
-  }, [albums, setAlbums])
-
-  useEffect(() => () => {
-    assetUrls.current.forEach((url) => URL.revokeObjectURL(url))
-    assetUrls.current.clear()
-  }, [])
+  }, [setAlbums, setChannels, setModels])
 
   const filteredAlbums = useMemo(() => albums.filter((album) => album.name.toLowerCase().includes(query.toLowerCase())), [albums, query])
   const filteredChannels = useMemo(() => channels.filter((channel) => `${channel.name} ${channel.category}`.toLowerCase().includes(query.toLowerCase())), [channels, query])
@@ -219,7 +159,7 @@ export default function Admin() {
     setModal(type)
   }
 
-  function saveEntity(event) {
+  async function saveEntity(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const name = String(form.get('name') || '').trim()
@@ -231,31 +171,42 @@ export default function Admin() {
       ? { id, name, category: String(form.get('category') || 'Uncategorized').trim(), image, status: status || 'Active', albums: editingItem?.albums || 0 }
       : { id, name, handle: String(form.get('handle') || `@${name.toLowerCase().replace(/\s+/g, '')}`).trim(), image, status: status || 'Pending', albums: editingItem?.albums || 0 }
 
-    if (modal === 'channel') {
-      setChannels((current) => editingItem ? current.map((item) => item.id === id ? next : item) : [next, ...current])
-    } else {
-      setModels((current) => editingItem ? current.map((item) => item.id === id ? next : item) : [next, ...current])
+    const collection = modal === 'channel' ? 'channels' : 'models'
+    const current = collection === 'channels' ? channels : models
+    const records = editingItem
+      ? current.map((item) => item.id === id ? next : item)
+      : [next, ...current]
+    try {
+      await saveCatalog(collection, records)
+    } catch (error) {
+      console.error(`Could not save the ${collection} catalog.`, error)
+      setMediaStorageError(true)
+      setToast(error.message)
+      return
     }
+    if (collection === 'channels') setChannels(records)
+    else setModels(records)
     setToast(`${modal === 'channel' ? 'Channel' : 'Model'} ${editingItem ? 'updated' : 'created'}`)
     setModal(null)
     setEditingItem(null)
   }
 
-  function deleteItem(kind, item) {
+  async function deleteItem(kind, item) {
     if (!window.confirm(`Delete “${item.name}”? This action cannot be undone.`)) return
-    const setters = { album: setAlbums, channel: setChannels, model: setModels }
-    setters[kind]((current) => current.filter((entry) => entry.id !== item.id))
-    if (kind === 'album') {
-      (item.imageAssetIds || []).forEach((id) => {
-        const url = assetUrls.current.get(id)
-        if (url) URL.revokeObjectURL(url)
-        assetUrls.current.delete(id)
-        removeAsset(id).catch((error) => {
-          console.error(`Could not remove stored image ${id}.`, error)
-          setMediaStorageError(true)
-        })
-      })
+    const collection = kind === 'album' ? 'albums' : `${kind}s`
+    const current = kind === 'album' ? albums : kind === 'channel' ? channels : models
+    const records = current.filter((entry) => entry.id !== item.id)
+    try {
+      await saveCatalog(collection, records)
+      if (kind === 'album') await deleteAlbumMedia(item.id)
+    } catch (error) {
+      console.error(`Could not delete the ${kind}.`, error)
+      setMediaStorageError(true)
+      setToast(error.message)
+      return
     }
+    const setters = { album: setAlbums, channel: setChannels, model: setModels }
+    setters[kind](records)
     setToast(`${kind[0].toUpperCase()}${kind.slice(1)} deleted`)
   }
 
@@ -287,45 +238,53 @@ export default function Admin() {
     }
     if (isSaving) return
     setIsSaving(true)
-    let storedAssets = []
+    const albumId = targetAlbum?.id || `a-${crypto.randomUUID()}`
+    const uploadedAssets = []
+    let records
     try {
       for (const { file } of selectedFiles) {
-        const id = await storeAsset(file)
-        const url = URL.createObjectURL(file)
-        assetUrls.current.set(id, url)
-        storedAssets.push({ id, url })
+        uploadedAssets.push({ file, ...await uploadMedia(file, albumId) })
       }
+      const images = uploadedAssets.map(({ key, url }) => ({ id: key, key, thumb: url, url }))
+      records = uploadMode === 'existing'
+        ? albums.map((album) => album.id === targetAlbum.id
+            ? {
+                ...album,
+                photos: album.photos + uploadedAssets.length,
+                images: [...(album.images || []), ...images],
+                imageAssetIds: [...(album.imageAssetIds || []), ...uploadedAssets.map(({ key }) => key)],
+                cover: album.cover || images[0].url,
+                date: 'Just now',
+              }
+            : album)
+        : [{
+            id: albumId,
+            name: albumName,
+            cover: images[0].url,
+            images,
+            imageAssetId: images[0].key,
+            imageAssetIds: images.map(({ key }) => key),
+            photos: uploadedAssets.length,
+            status: 'Draft',
+            date: 'Just now',
+          }, ...albums]
+      await saveCatalog('albums', records)
     } catch (error) {
-      console.error('Could not save uploaded images.', error)
-      storedAssets.forEach(({ id, url }) => {
-        URL.revokeObjectURL(url)
-        assetUrls.current.delete(id)
-        removeAsset(id).catch((cleanupError) => console.error(`Could not remove incomplete image ${id}.`, cleanupError))
-      })
+      console.error('Could not save uploaded images to R2.', error)
+      await Promise.all(uploadedAssets.map(({ key }) => deleteMediaObject(key).catch((cleanupError) => {
+        console.error(`Could not clean up uploaded image ${key}.`, cleanupError)
+      })))
       setMediaStorageError(true)
-      setToast('Images could not be saved in this browser')
+      setToast(error.message || 'Images could not be saved to R2')
       setIsSaving(false)
       return
     }
     setMediaStorageError(false)
     setIsSaving(false)
-    const assetIds = storedAssets.map(({ id }) => id)
+    setAlbums(records)
     if (uploadMode === 'existing') {
-      setAlbums((current) => current.map((album) => album.id === targetAlbum.id
-        ? { ...album, photos: album.photos + selectedFiles.length, imageAssetIds: [...(album.imageAssetIds || []), ...assetIds], imageAssetId: album.imageAssetId || (!album.cover ? assetIds[0] : undefined), cover: album.cover || storedAssets[0].url, date: 'Just now' }
-        : album))
       setToast(`${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'} added to ${targetAlbum.name}`)
     } else {
-      setAlbums((current) => [{
-        id: `a-${Date.now()}`,
-        name: albumName,
-        cover: storedAssets[0].url,
-        imageAssetId: assetIds[0],
-        imageAssetIds: assetIds,
-        photos: selectedFiles.length,
-        status: 'Draft',
-        date: 'Just now',
-      }, ...current])
       setToast(`${albumName} created with ${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'}`)
     }
     selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl))
@@ -397,7 +356,7 @@ export default function Admin() {
         </header>
 
         <div className="admin-content">
-          {storageError && <div className="storage-warning" role="status">Changes are visible in this session, but browser storage is unavailable. Check your storage settings and try again.</div>}
+          {storageError && <div className="storage-warning" role="status">Some changes could not be persisted. Check your browser storage and Cloudflare Access connection, then retry.</div>}
           {section === 'Overview' && (
             <Overview albums={albums} channels={channels} models={models} onNavigate={navigate} onUpload={openUpload} onEdit={(item) => openEntityForm('album', item)} />
           )}
@@ -416,6 +375,7 @@ export default function Admin() {
       {modal === 'upload' && (
         <Modal title="Add to your library" description="Bring your latest photos into the studio." onClose={() => { if (isSaving) return; selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]); setModal(null) }} wide>
           <form className="admin-form upload-form" onSubmit={saveUpload}>
+            <a className="text-link" href={mediaAuthorizationUrl()} target="_blank" rel="noreferrer">Connect Cloudflare Access for uploads <Icon name="arrow" size={14} /></a>
             <div className="upload-mode-switch" role="tablist" aria-label="Upload destination">
               <button type="button" role="tab" aria-selected={uploadMode === 'new'} className={uploadMode === 'new' ? 'is-active' : ''} onClick={() => setUploadMode('new')}>Create an album</button>
               <button type="button" role="tab" aria-selected={uploadMode === 'existing'} className={uploadMode === 'existing' ? 'is-active' : ''} onClick={() => setUploadMode('existing')}>Add to an album</button>
@@ -456,12 +416,21 @@ export default function Admin() {
 
       {modal === 'album' && (
         <Modal title="Edit album" description="Update the details for this album." onClose={() => { setModal(null); setEditingItem(null) }}>
-          <form className="admin-form" onSubmit={(event) => {
+          <form className="admin-form" onSubmit={async (event) => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)
             const name = String(form.get('name') || '').trim()
             if (!name) return
-            setAlbums((current) => current.map((album) => album.id === editingItem.id ? { ...album, name, status: String(form.get('status')) } : album))
+            const records = albums.map((album) => album.id === editingItem.id ? { ...album, name, status: String(form.get('status')) } : album)
+            try {
+              await saveCatalog('albums', records)
+            } catch (error) {
+              console.error('Could not publish album changes to R2.', error)
+              setMediaStorageError(true)
+              setToast(error.message)
+              return
+            }
+            setAlbums(records)
             setToast('Album updated')
             setModal(null)
             setEditingItem(null)

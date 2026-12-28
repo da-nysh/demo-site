@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { loadCatalog } from '../services/media'
 
 export const AppContext = createContext(null)
 const StudioContext = createContext({ albums: [], channels: [], models: [] })
@@ -19,7 +20,7 @@ function readCollection(key) {
     if (!Array.isArray(items)) return []
     const cleaned = items.filter((item) => {
       if (!item || typeof item !== 'object') return false
-      if (/picsum\.photos|placeholder/i.test(JSON.stringify(item))) return false
+      if (/picsum\.photos|upload-placeholder/i.test(JSON.stringify(item))) return false
       if (/^(a[1-6]|c[1-4]|m[1-4])$/.test(String(item.id))) return false
       return true
     })
@@ -53,59 +54,20 @@ export function StudioLibraryProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    if (!library.albums.length || !window.indexedDB) return undefined
     let cancelled = false
-    const urls = new Map()
-
-    function openDatabase() {
-      return new Promise((resolve, reject) => {
-        const request = window.indexedDB.open('site-studio-uploads', 1)
-        request.onupgradeneeded = () => {
-          if (!request.result.objectStoreNames.contains('assets')) {
-            request.result.createObjectStore('assets')
-          }
+    loadCatalog()
+      .then((catalog) => {
+        if (!cancelled) {
+          setLibrary({
+            albums: Array.isArray(catalog.albums) ? catalog.albums : [],
+            channels: Array.isArray(catalog.channels) ? catalog.channels : [],
+            models: Array.isArray(catalog.models) ? catalog.models : [],
+          })
         }
-        request.onerror = () => reject(request.error)
-        request.onsuccess = () => resolve(request.result)
       })
-    }
-
-    Promise.all(library.albums.map(async (album) => {
-      const ids = album.imageAssetIds?.length ? album.imageAssetIds : (album.imageAssetId ? [album.imageAssetId] : [])
-      if (!ids.length) return [album.id, []]
-      const db = await openDatabase()
-      const blobs = await Promise.all(ids.map((id) => new Promise((resolve, reject) => {
-        const request = db.transaction('assets', 'readonly').objectStore('assets').get(id)
-        request.onsuccess = () => resolve([id, request.result || null])
-        request.onerror = () => reject(request.error)
-      })))
-      db.close()
-      return [album.id, blobs]
-    })).then((results) => {
-      if (cancelled) return
-      let changed = false
-      const albums = library.albums.map((album) => {
-        const [, assets = []] = results.find(([id]) => id === album.id) || []
-        if (!assets.length) return album
-        const images = assets.filter(([, blob]) => blob).map(([id, blob]) => {
-          const url = URL.createObjectURL(blob)
-          urls.set(id, url)
-          return { id, thumb: url, url }
-        })
-        if (images.length && (!album.cover || !album.images?.length)) {
-          changed = true
-          return { ...album, cover: images[0].url, images }
-        }
-        return album
-      })
-      if (changed) setLibrary((current) => ({ ...current, albums }))
-    }).catch((error) => console.error('Could not load Studio images.', error))
-
-    return () => {
-      cancelled = true
-      urls.forEach((url) => URL.revokeObjectURL(url))
-    }
-  }, [library.albums])
+      .catch((error) => console.error('Could not load the public R2 catalog.', error))
+    return () => { cancelled = true }
+  }, [])
 
   return <StudioContext.Provider value={library}>{children}</StudioContext.Provider>
 }
