@@ -32,8 +32,27 @@ preview images; full-resolution import bytes never pass through it. In local
 development the Node API uses the local machine’s network; production must run
 the Node API on the hosted server for scraping to use that server’s network
 instead. `npm run dev:site` starts the local API on port 8788 alongside Vite.
-Production hosting must route `/api/scan`, `/api/preview`, `/api/download`, and
-`/api/import` to the Node API.
+For separate frontend/API hosting, production must route `/api/scan`,
+`/api/preview`, `/api/download`, and `/api/import` to the Node API.
+If the downloader reports that the host returned the site page instead of API
+data, those paths are falling through to the static site's HTML fallback. The
+Node API must be deployed and those routes forwarded to it; uploading only a
+Vite `dist` folder does not deploy the downloader API.
+
+### Hostinger Node.js deployment
+
+Run the app and API on the same Node.js application so `/api/*` requests cannot
+fall through to Hostinger's static-site fallback:
+
+1. Set the Node.js application root to the repository root.
+2. Use `npm run build:site` as the build command.
+3. Use `npm run start:site` as the startup command.
+4. Point the domain at that Node.js application instead of serving only
+   `site/dist` from `public_html`.
+
+The Express server serves `site/dist` and the downloader API from the same
+origin. Unknown `/api/*` requests return JSON 404 responses instead of the
+site's HTML.
 
 ## Google sign-in
 

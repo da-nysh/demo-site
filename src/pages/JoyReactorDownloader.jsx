@@ -12,6 +12,25 @@ const defaultFilters = {
   sizeUnit: 'KB',
 }
 
+async function readApiJson(response) {
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('json')) {
+    const body = await response.text()
+    if (contentType.toLowerCase().includes('text/html') || /^\s*<(?:!doctype|html)\b/i.test(body)) {
+      throw new Error(
+        'The downloader API is not configured on this host. It returned the site page instead of API data; deploy the Node API and route its /api endpoints here.',
+      )
+    }
+    throw new Error(`The downloader API returned an unexpected response (HTTP ${response.status}).`)
+  }
+
+  try {
+    return await response.json()
+  } catch {
+    throw new Error('The downloader API returned invalid JSON.')
+  }
+}
+
 function readSavedList(key) {
   try {
     const items = JSON.parse(localStorage.getItem(key) || '[]')
@@ -165,7 +184,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, startPage, endPage }),
       })
-      const data = await response.json()
+      const data = await readApiJson(response)
       if (!response.ok) throw new Error(data.error || 'Scan failed')
 
       const scannedImages = Array.isArray(data.images) ? data.images : []
@@ -202,7 +221,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
         body: JSON.stringify({ urls: selectedUrls }),
       })
       if (!response.ok) {
-        const data = await response.json()
+        const data = await readApiJson(response)
         throw new Error(data.error || 'Download failed')
       }
 
@@ -263,7 +282,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
           urls: selectedImages.map((image) => image.url),
         }),
       })
-      const data = await response.json()
+      const data = await readApiJson(response)
       if (!response.ok) throw new Error(data.error || 'Image import failed')
       importedAssets = Array.isArray(data.assets) ? data.assets : []
       if (importedAssets.length !== selectedImages.length) {
