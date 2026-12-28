@@ -16,6 +16,11 @@ async function readApiJson(response) {
   const contentType = response.headers.get('content-type') || ''
   if (!contentType.toLowerCase().includes('json')) {
     const body = await response.text()
+    if (response.status === 502) {
+      throw new Error(
+        'Hostinger could not reach the downloader Node app (HTTP 502). Check Runtime logs and redeploy; the app may have exited or timed out.',
+      )
+    }
     if (contentType.toLowerCase().includes('text/html') || /^\s*<(?:!doctype|html)\b/i.test(body)) {
       throw new Error(
         'The downloader API is not configured on this host. It returned the site page instead of API data; deploy the Node API and route its /api endpoints here.',
