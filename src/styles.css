@@ -981,7 +981,7 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
 
   .photo-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
   .category-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .album-grid { columns: 2; column-gap: 8px; }
+  .album-grid { columns: 1; column-gap: 0; }
   .category-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
   .model-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
   .channel-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
