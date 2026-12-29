@@ -337,7 +337,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
             tags: parseNames(tags),
             channelId: '',
             channelName: '',
-            status: 'Draft',
+            status: 'Published',
             date: 'Just now',
           }, ...albums]
 

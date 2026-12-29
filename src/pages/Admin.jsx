@@ -314,7 +314,7 @@ export default function Admin() {
             tags: parseCommaSeparatedValues(form.get('tags')),
             channelId: channel?.id || '',
             channelName: channel?.name || '',
-            status: 'Draft',
+            status: 'Published',
             date: 'Just now',
           }, ...albums]
       await saveCatalog('albums', records, token)
@@ -649,7 +649,7 @@ export default function Admin() {
             setEditingItem(null)
           }}>
             <label className="form-field"><span>Album name <i>*</i></span><input name="name" defaultValue={editingItem?.name || ''} required /></label>
-            <label className="form-field"><span>Status</span><select name="status" defaultValue={editingItem?.status || 'Draft'}><option>Published</option><option>Draft</option></select></label>
+            <label className="form-field"><span>Status</span><select name="status" defaultValue={editingItem?.status || 'Published'}><option>Published</option><option>Draft</option></select></label>
             <div className="modal-actions"><button type="button" className="button-secondary" onClick={() => setModal(null)}>Cancel</button><button type="submit" className="button-primary">Save changes</button></div>
           </form>
         </Modal>

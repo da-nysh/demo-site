@@ -1,16 +1,18 @@
+import { useMemo } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import PhotoCard from '../components/shared/PhotoCard'
 import { useStudioLibrary } from '../contexts/AppContext'
+import { getRandomAlbumThumbnail } from '../utils/albumThumbnail'
 
 export default function Search() {
   const [searchParams] = useSearchParams()
   const query = searchParams.get('q') || ''
   const { albums, channels, models } = useStudioLibrary()
-  const studioResults = [
+  const studioResults = useMemo(() => [
     ...albums.filter((album) => album.status === 'Published').map((album) => ({
       id: album.id,
       title: album.name,
-      image: album.cover || '',
+      image: getRandomAlbumThumbnail(album),
       link: `/album/${album.id}`,
     })),
     ...channels.map((channel) => ({
@@ -25,7 +27,7 @@ export default function Search() {
       image: model.image,
       link: `/model/${model.handle?.replace(/^@/, '') || model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     })),
-  ]
+  ], [albums, channels, models])
   const searchable = [...studioResults]
 
   const results = query

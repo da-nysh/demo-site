@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import PhotoCard from '../components/shared/PhotoCard'
 import { useStudioLibrary } from '../contexts/AppContext'
+import { getRandomAlbumThumbnail } from '../utils/albumThumbnail'
 
 const SORTS = ['Most Popular', 'Most Recent', 'Top Rated', 'Most Viewed']
 
@@ -10,17 +11,17 @@ export default function Category() {
   const [sort, setSort] = useState('Most Popular')
   const { albums } = useStudioLibrary()
   const categoryName = slug?.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Category'
-  const photos = albums
+  const photos = useMemo(() => albums
     .filter((album) => album.status === 'Published')
     .map((album) => ({
       id: album.id,
       title: album.name,
-      image: album.cover || '',
+      image: getRandomAlbumThumbnail(album),
       link: `/album/${album.id}`,
       views: `${album.photos} photos`,
       added: album.date,
       duration: `${album.photos} pics`,
-    }))
+    })), [albums])
 
   const category = { name: categoryName, slug }
 

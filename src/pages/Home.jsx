@@ -1,25 +1,26 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PhotoCard from '../components/shared/PhotoCard'
 import { useStudioLibrary } from '../contexts/AppContext'
+import { getRandomAlbumThumbnail } from '../utils/albumThumbnail'
 
 const FILTERS = ['Most Popular', 'Most Recent', 'Top Rated', 'Most Liked', 'Most Viewed']
 
 export default function Home() {
   const [activeFilter, setActiveFilter] = useState('Most Popular')
   const { albums } = useStudioLibrary()
-  const studioPhotos = albums
+  const studioPhotos = useMemo(() => albums
     .filter((album) => album.status === 'Published')
     .map((album) => ({
       id: album.id,
       title: album.name,
-      image: album.cover || '',
+      image: getRandomAlbumThumbnail(album),
       link: `/album/${album.id}`,
       views: `${album.photos} photos`,
       added: album.date,
       duration: `${album.photos} pics`,
       tags: [],
-    }))
+    })), [albums])
   const photos = [...studioPhotos]
 
   return (
