@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { useGoogleAuth } from '../../contexts/GoogleAuthContext'
 import { fetchMediaImage, PUBLIC_MEDIA_GATEWAY_URL } from '../../services/media'
 
+// Keep authenticated object URLs around for the lifetime of the page. Without
+// this, navigating back to a gallery downloads every thumbnail again.
+const imageCache = new Map()
+
 function isGatewayImage(source) {
   if (!source) return false
   try {
@@ -20,25 +24,36 @@ export default function AuthenticatedImage({ src, ...props }) {
   useEffect(() => {
     if (!isProtectedImage || !token) return undefined
 
-    const controller = new AbortController()
-    let objectUrl = ''
-    fetchMediaImage(src, token, controller.signal)
-      .then((blob) => {
-        if (controller.signal.aborted) return
-        objectUrl = URL.createObjectURL(blob)
+    const cacheKey = `${token}:${src}`
+    let request = imageCache.get(cacheKey)
+
+    if (!request) {
+      request = fetchMediaImage(src, token)
+        .then((blob) => URL.createObjectURL(blob))
+        .catch((error) => {
+          imageCache.delete(cacheKey)
+          throw error
+        })
+      imageCache.set(cacheKey, request)
+    }
+
+    request
+      .then((objectUrl) => {
         setLoadedImage({ src, token, objectUrl })
       })
       .catch((error) => {
         if (error.name !== 'AbortError') console.error(`Could not load protected image ${src}.`, error)
       })
-    return () => {
-      controller.abort()
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
+    return undefined
   }, [isProtectedImage, src, token])
 
   const resolvedSource = isProtectedImage
     ? loadedImage.src === src && loadedImage.token === token ? loadedImage.objectUrl : ''
     : src || ''
-  return <img {...props} src={resolvedSource || undefined} />
+  const isReady = Boolean(resolvedSource)
+  const imageProps = isProtectedImage && !isReady
+    ? { ...props, alt: '', 'aria-hidden': true, 'data-image-loading': 'true' }
+    : props
+
+  return <img {...imageProps} src={resolvedSource || undefined} />
 }
