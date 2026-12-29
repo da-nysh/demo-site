@@ -47,13 +47,21 @@ function assertReactorUrl(raw) {
 function pageUrl(raw, page) {
   const url = assertReactorUrl(raw)
   url.searchParams.delete('page')
-  if (page <= 1) {
-    url.pathname = url.pathname.replace(/\/page\/\d+\/?$/, '/').replace(/\/$/, '') || '/'
-    return url.toString()
+  const segments = url.pathname.split('/').filter(Boolean)
+  const pageIndex = segments.findIndex((segment) => /^\d+$/.test(segment))
+  const legacyPageIndex = segments.findIndex((segment, index) => segment === 'page' && /^\d+$/.test(segments[index + 1] || ''))
+
+  if (legacyPageIndex !== -1) {
+    segments.splice(legacyPageIndex, 2)
+    if (page > 1) segments.push(String(page))
+  } else if (pageIndex !== -1) {
+    if (page <= 1) segments.splice(pageIndex, 1)
+    else segments[pageIndex] = String(page)
+  } else if (page > 1) {
+    segments.push(String(page))
   }
 
-  url.pathname = url.pathname.replace(/\/page\/\d+\/?$/, '')
-  url.pathname = `${url.pathname.replace(/\/$/, '')}/page/${page}`
+  url.pathname = segments.length ? `/${segments.join('/')}` : '/'
   return url.toString()
 }
 
