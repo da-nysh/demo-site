@@ -12,7 +12,13 @@ const defaultFilters = {
   sizeUnit: 'KB',
 }
 
-const localScannerUrl = 'http://127.0.0.1:8787'
+// Use the current site in production and Vite's /api proxy in development.
+// A separate API origin can still be supplied for split deployments.
+const scannerApiOrigin = (import.meta.env.VITE_JOYREACTOR_API_ORIGIN || '').replace(/\/+$/, '')
+
+function scannerApiUrl(path) {
+  return `${scannerApiOrigin}${path}`
+}
 
 async function readApiJson(response) {
   const contentType = response.headers.get('content-type') || ''
@@ -56,7 +62,7 @@ function formatBytes(bytes) {
 
 function previewUrl(imageUrl) {
   try {
-    return `${localScannerUrl}/api/preview?${new URLSearchParams({ url: imageUrl })}`
+    return `${scannerApiUrl('/api/preview')}?${new URLSearchParams({ url: imageUrl })}`
   } catch {
     return ''
   }
@@ -188,7 +194,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     setSelected(new Set())
     setPreviews(new Set())
     try {
-      const response = await fetch(`${localScannerUrl}/api/scan`, {
+      const response = await fetch(scannerApiUrl('/api/scan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, startPage, endPage }),
