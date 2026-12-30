@@ -71,9 +71,9 @@ async function fetchPage(rawUrl) {
     const response = await fetchReactorUrl(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
     })
-    if (response.status !== 403 || !/^joyreactor\.cc$/i.test(url.hostname)) return response
+    if (response.status !== 403) return response
     await response.body?.cancel()
-    url.hostname = 'joyreactor.com'
+    url.hostname = /^joyreactor\.cc$/i.test(url.hostname) ? 'joyreactor.com' : 'joyreactor.cc'
     return fetchReactorUrl(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
     })
