@@ -61,6 +61,7 @@ export default function Admin() {
   const [toast, setToast] = useState('')
   const [uploadMode, setUploadMode] = useState('new')
   const [selectedFiles, setSelectedFiles] = useState([])
+  const [uploadProgress, setUploadProgress] = useState(null)
   const [selectedAlbum, setSelectedAlbum] = useState('')
   const [albumSearchQuery, setAlbumSearchQuery] = useState('')
   const [dragging, setDragging] = useState(false)
@@ -172,6 +173,7 @@ export default function Admin() {
   function openUpload() {
     selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl))
     setSelectedFiles([])
+    setUploadProgress(null)
     setSelectedAlbum(albums[0]?.id || '')
     setAlbumSearchQuery('')
     setUploadMode('new')
@@ -283,12 +285,14 @@ export default function Admin() {
     }
     if (isSaving) return
     setIsSaving(true)
+    setUploadProgress({ completed: 0, total: selectedFiles.length })
     const albumId = targetAlbum?.id || `a-${crypto.randomUUID()}`
     const uploadedAssets = []
     let records
     try {
-      for (const { file } of selectedFiles) {
+      for (const [index, { file }] of selectedFiles.entries()) {
         uploadedAssets.push({ file, ...await uploadMedia(file, albumId, token) })
+        setUploadProgress({ completed: index + 1, total: selectedFiles.length })
       }
       const images = uploadedAssets.map(({ key, url }) => ({ id: key, key, thumb: url, url }))
       records = uploadMode === 'existing'
@@ -326,10 +330,12 @@ export default function Admin() {
       setMediaStorageError(true)
       setToast(error.message || 'Images could not be saved to R2')
       setIsSaving(false)
+      setUploadProgress(null)
       return
     }
     setMediaStorageError(false)
     setIsSaving(false)
+    setUploadProgress(null)
     setAlbums(records)
     if (uploadMode === 'existing') {
       setToast(`${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'} added to ${targetAlbum.name}`)
@@ -537,11 +543,17 @@ export default function Admin() {
             </div>
             {selectedFiles.length > 0 && (
               <div className="selected-files">
-                <div className="selected-files-heading"><strong>{selectedFiles.length} image{selectedFiles.length === 1 ? '' : 's'} selected</strong><button type="button" onClick={() => { selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]) }}>Remove all</button></div>
-                <div className="upload-previews">{selectedFiles.map(({ file, previewUrl }, index) => <div className="upload-preview" key={`${file.name}-${index}`}><img src={previewUrl} alt="" /><button type="button" aria-label={`Remove ${file.name}`} onClick={() => { URL.revokeObjectURL(previewUrl); setSelectedFiles((current) => current.filter((_, fileIndex) => fileIndex !== index)) }}><Icon name="close" size={13} /></button></div>)}</div>
+                <div className="selected-files-heading"><strong>{selectedFiles.length} image{selectedFiles.length === 1 ? '' : 's'} selected</strong><button type="button" disabled={isSaving} onClick={() => { selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]) }}>Remove all</button></div>
+                {isSaving && uploadProgress && (
+                  <div className="upload-progress" role="status" aria-live="polite">
+                    <div className="upload-progress-label"><span>Uploading images</span><strong>{uploadProgress.completed} of {uploadProgress.total}</strong></div>
+                    <div className="upload-progress-track" aria-hidden="true"><span style={{ width: `${(uploadProgress.completed / uploadProgress.total) * 100}%` }} /></div>
+                  </div>
+                )}
+                <div className="upload-previews">{selectedFiles.map(({ file, previewUrl }, index) => <div className="upload-preview" key={`${file.name}-${index}`}><img src={previewUrl} alt="" /><button type="button" disabled={isSaving} aria-label={`Remove ${file.name}`} onClick={() => { URL.revokeObjectURL(previewUrl); setSelectedFiles((current) => current.filter((_, fileIndex) => fileIndex !== index)) }}><Icon name="close" size={13} /></button></div>)}</div>
               </div>
             )}
-            <div className="modal-actions"><button type="button" className="button-secondary" disabled={isSaving} onClick={() => { selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]); setModal(null) }}>Cancel</button><button type="submit" className="button-primary" disabled={isSaving}><Icon name="upload" size={16} /> {isSaving ? 'Saving images…' : `Upload ${selectedFiles.length ? `${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'}` : 'images'}`}</button></div>
+            <div className="modal-actions"><button type="button" className="button-secondary" disabled={isSaving} onClick={() => { selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]); setUploadProgress(null); setModal(null) }}>Cancel</button><button type="submit" className="button-primary" disabled={isSaving}><Icon name="upload" size={16} /> {isSaving && uploadProgress ? `Uploading ${uploadProgress.completed} of ${uploadProgress.total}…` : `Upload ${selectedFiles.length ? `${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'}` : 'images'}`}</button></div>
           </form>
         </Modal>
       )}

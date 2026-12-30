@@ -1810,6 +1810,40 @@
   font-weight: 600;
 }
 
+.upload-progress {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid rgba(198, 83, 124, .2);
+  border-radius: 7px;
+  background: rgba(198, 83, 124, .06);
+}
+
+.upload-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #656760;
+  font-size: 10px;
+}
+
+.upload-progress-label strong { color: #c6537c; }
+
+.upload-progress-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8e6e1;
+}
+
+.upload-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #c6537c;
+  transition: width .2s ease;
+}
+
 .upload-previews {
   display: flex;
   gap: 7px;

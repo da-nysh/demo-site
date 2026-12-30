@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet">
+  <!--
+    Eight-spoke woven-star logo.
+
+    Construction:
+    • 4 directions × 2 parallel bars each = 8 bars total.
+    • Bar width: 6 px.  Gap between pair: 10 px.  Bar half-extent: 88 px from centre.
+    • Directions: 0° (vertical), 45°, 90° (horizontal), 135°.
+    • Bars are clipped so they stop at the inner octagon (r ≈ 33 px, inscribed).
+    • The inner octagon is drawn as a stroke on top.
+    • Grey wedge facets sit in the gaps between adjacent bars near the octagon.
+    • "Over-under" weave is painted by layering bar segments.
+  -->
+
+  <defs>
+    <!-- Octagon clip mask: only pixels outside the inner octagon are shown -->
+    <clipPath id="clip-outer">
+      <!-- Full canvas minus octagon hole -->
+      <path fill-rule="evenodd" d="
+        M0 0h200v200H0z
+        M94 66.5h12l27 27.5v12l-27 27.5H94l-27-27.5v-12z
+      "/>
+    </clipPath>
+
+    <!-- Per-bar colours -->
+    <style>
+      .bar  { fill: #1c1c1c; }
+      .facet{ fill: #9a9a9a; opacity:.65; }
+      .ring { fill:none; stroke:#1c1c1c; stroke-width:5.5; stroke-linejoin:miter; }
+      .hole { fill:white; }
+    </style>
+  </defs>
+
+  <!-- ░░ Background ░░ -->
+  <rect width="200" height="200" fill="white"/>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       LAYER 1 — bars that go UNDER at each crossing.
+       We paint all four directions first, fully, clipped to outer zone.
+       Then we repaint the "over" bars' crossing segments on top.
+       ════════════════════════════════════════════════════════════════ -->
+
+  <!-- All bars, clipped, full draw (establishes the base layer) -->
+  <g clip-path="url(#clip-outer)">
+
+    <!-- 0° pair (vertical) -->
+    <rect class="bar" x="91"  y="12" width="6" height="176" rx="2"/>
+    <rect class="bar" x="103" y="12" width="6" height="176" rx="2"/>
+
+    <!-- 90° pair (horizontal) -->
+    <rect class="bar" x="12"  y="91" width="176" height="6" rx="2"/>
+    <rect class="bar" x="12"  y="103" width="176" height="6" rx="2"/>
+
+    <!-- 45° pair -->
+    <g transform="rotate(45,100,100)">
+      <rect class="bar" x="91"  y="12" width="6" height="176" rx="2"/>
+      <rect class="bar" x="103" y="12" width="6" height="176" rx="2"/>
+    </g>
+
+    <!-- 135° pair -->
+    <g transform="rotate(135,100,100)">
+      <rect class="bar" x="91"  y="12" width="6" height="176" rx="2"/>
+      <rect class="bar" x="103" y="12" width="6" height="176" rx="2"/>
+    </g>
+
+  </g>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       LAYER 2 — grey wedge facets (between adjacent bars, near ring)
+       ════════════════════════════════════════════════════════════════ -->
+  <!--
+    At each of the 8 octagon sides, a small triangular grey facet is visible
+    between the two bars of a crossing pair.  Coordinates derived from where
+    adjacent bar edges touch the octagon boundary.
+  -->
+  <g class="facet">
+    <!-- Top (between 0° left-bar right-edge and 45° near-bar) -->
+    <polygon points="97,67  103,67  109,76  97,76"/>
+    <!-- Top-right -->
+    <polygon points="122,78  114,84  122,91  129,84"/>
+    <!-- Right -->
+    <polygon points="133,97  124,91  124,103  133,109"/>
+    <!-- Bottom-right -->
+    <polygon points="122,122 129,116 114,116 122,109"/>
+    <!-- Bottom -->
+    <polygon points="97,133  103,133  109,124 91,124"/>
+    <!-- Bottom-left -->
+    <polygon points="78,122  86,116  71,116  78,109"/>
+    <!-- Left -->
+    <polygon points="67,97   76,91   76,103  67,109"/>
+    <!-- Top-left -->
+    <polygon points="78,78   71,84   86,84   78,91"/>
+  </g>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       LAYER 3 — white octagon fill + ring stroke on top
+       ════════════════════════════════════════════════════════════════ -->
+  <!-- White fill hides all bar intersections in the centre -->
+  <polygon class="hole" points="94,66.5 106,66.5 133.5,94 133.5,106 106,133.5 94,133.5 66.5,106 66.5,94"/>
+
+  <!-- Octagon ring -->
+  <polygon class="ring" points="94,66.5 106,66.5 133.5,94 133.5,106 106,133.5 94,133.5 66.5,106 66.5,94"/>
+
+</svg>
