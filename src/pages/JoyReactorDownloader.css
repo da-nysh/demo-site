@@ -484,6 +484,38 @@
   cursor: default;
 }
 
+.reactor-import-progress {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 320px);
+  color: #858880;
+  font-size: 9px;
+}
+
+.reactor-import-progress > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.reactor-import-progress strong { color: #393a35; }
+
+.reactor-import-progress-track {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e8e9e3;
+}
+
+.reactor-import-progress-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--admin-pink);
+  transition: width .2s ease;
+}
+
 .reactor-image-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));

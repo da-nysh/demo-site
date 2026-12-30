@@ -12,7 +12,6 @@ const mediaGatewayUrl = (
   'https://demo-site-public-media.dbro39265.workers.dev'
 ).replace(/\/+$/, '')
 const maxImageBytes = 25 * 1024 * 1024
-const maxImportImages = 100
 const allowedImageTypes = new Set([
   'image/avif',
   'image/gif',
@@ -319,10 +318,6 @@ app.post('/api/import', async (req, res) => {
   if (!Array.isArray(urls) || urls.length === 0) {
     return res.status(400).json({ error: 'Choose images to add to an album' })
   }
-  if (urls.length > maxImportImages) {
-    return res.status(413).json({ error: `Import up to ${maxImportImages} images at a time` })
-  }
-
   const imported = []
   try {
     await verifyAdminAuthorization(authorization)

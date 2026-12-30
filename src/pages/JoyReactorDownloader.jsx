@@ -118,6 +118,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
   const [tags, setTags] = useState('')
   const [selectedAlbumId, setSelectedAlbumId] = useState('')
   const [importing, setImporting] = useState(false)
+  const [importProgress, setImportProgress] = useState(null)
   const activeAlbumId = albums.some((album) => String(album.id) === selectedAlbumId)
     ? selectedAlbumId
     : String(albums[0]?.id || '')
@@ -266,11 +267,6 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     if (!selectedCount || importing) return
     const selectedImages = displayImages.filter((image) => selected.has(image.url))
     const imageLabel = `${selectedImages.length} image${selectedImages.length === 1 ? '' : 's'}`
-    if (selectedImages.length > 100) {
-      setStatus('Import up to 100 images at a time.')
-      setStatusType('error')
-      return
-    }
     if (albumMode === 'new' && !newAlbumName.trim()) {
       setStatus('Enter a name for the new album.')
       setStatusType('error')
@@ -288,25 +284,27 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     const albumId = targetAlbum?.id || `a-${crypto.randomUUID()}`
     let importedAssets = []
     setImporting(true)
-    setStatus('Fetching selected images on the server and saving them to your library…')
+    setImportProgress({ completed: 0, total: selectedImages.length })
+    setStatus(`Importing 0 of ${selectedImages.length} images on the server…`)
     setStatusType('info')
     try {
-      const response = await fetch(scannerApiUrl('/api/import'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          albumId,
-          urls: selectedImages.map((image) => image.url),
-        }),
-      })
-      const data = await readApiJson(response)
-      if (!response.ok) throw new Error(data.error || 'Image import failed')
-      importedAssets = Array.isArray(data.assets) ? data.assets : []
-      if (importedAssets.length !== selectedImages.length) {
-        throw new Error('The server did not return all imported images.')
+      for (const [index, image] of selectedImages.entries()) {
+        const response = await fetch(scannerApiUrl('/api/import'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ albumId, urls: [image.url] }),
+        })
+        const data = await readApiJson(response)
+        if (!response.ok) throw new Error(data.error || `Import failed for image ${index + 1}`)
+        const assets = Array.isArray(data.assets) ? data.assets : []
+        if (assets.length !== 1) throw new Error(`The server did not return image ${index + 1}`)
+        importedAssets.push(assets[0])
+        const completed = index + 1
+        setImportProgress({ completed, total: selectedImages.length })
+        setStatus(`Importing ${completed} of ${selectedImages.length} images on the server…`)
       }
 
       const importedImages = importedAssets.map((asset) => ({
@@ -359,6 +357,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
       setStatusType('error')
     } finally {
       setImporting(false)
+      setImportProgress(null)
     }
   }
 
@@ -526,11 +525,17 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
                 : <p className="reactor-no-albums">No albums yet. Create an album to import these images.</p>}
             <button className="reactor-import-button" type="button" onClick={importSelected} disabled={!selectedCount || importing || (albumMode === 'existing' && albums.length === 0)}>
               {importing
-                ? 'Importing on the server…'
+                ? `Importing ${importProgress?.completed || 0} of ${importProgress?.total || selectedCount}…`
                 : albumMode === 'new'
                   ? `Create album with ${selectedImageLabel}`
                   : `Add ${selectedImageLabel} to album`}
             </button>
+            {importing && importProgress && (
+              <div className="reactor-import-progress" role="status" aria-live="polite">
+                <div><span>Import progress</span><strong>{importProgress.completed} / {importProgress.total}</strong></div>
+                <span className="reactor-import-progress-track" aria-hidden="true"><i style={{ width: `${(importProgress.completed / importProgress.total) * 100}%` }} /></span>
+              </div>
+            )}
           </section>
           <div className="reactor-image-grid">
             {displayImages.map((image) => (
