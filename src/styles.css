@@ -1012,6 +1012,7 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
 @media (max-width: 600px) {
   .photo-grid { grid-template-columns: minmax(0, 1fr); }
   .category-photo-grid { grid-template-columns: minmax(0, 1fr); }
+  .album-grid { columns: 1; column-gap: 0; }
   .category-browse-links {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1026,7 +1027,6 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
 @media (max-width: 480px) {
   .category-grid { grid-template-columns: repeat(2, 1fr); }
   .model-grid { grid-template-columns: repeat(2, 1fr); }
-  .album-grid { columns: 1; }
   .footer-inner { grid-template-columns: 1fr 1fr; }
   .signup-button span { display: none; }
 }
