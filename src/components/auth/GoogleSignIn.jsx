@@ -75,7 +75,7 @@ export default function GoogleSignIn() {
         </a>
         <span className="google-signin-eyebrow">MEMBER ACCESS</span>
         <h1 id="google-signin-title">Sign in to continue<span>.</span></h1>
-        <p>Use a Gmail account to browse the gallery and its images.</p>
+        <p>Use a Gmail account to continue using the site.</p>
         {isConfigLoading
           ? <div className="google-signin-status" role="status">Preparing secure sign-in…</div>
           : configError
