@@ -66,26 +66,39 @@ function pageUrl(raw, page) {
 }
 
 async function fetchPage(rawUrl) {
-  const url = assertReactorUrl(rawUrl)
-  try {
-    const response = await fetchReactorUrl(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
-    })
-    if (response.status !== 403) return response
-    await response.body?.cancel()
-    url.hostname = /^joyreactor\.cc$/i.test(url.hostname) ? 'joyreactor.com' : 'joyreactor.cc'
-    return fetchReactorUrl(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
-    })
-  } catch (error) {
-    if (/^joyreactor\.com$/i.test(url.hostname)) {
-      url.hostname = 'joyreactor.cc'
-      return fetchReactorUrl(url, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BulkImageDownloader/1.0)' },
+  const sourceUrl = assertReactorUrl(rawUrl)
+  const host = sourceUrl.hostname.replace(/^www\./i, '').toLowerCase()
+  const hostCandidates = [
+    sourceUrl.hostname,
+    `www.${host}`,
+    host === 'joyreactor.cc' ? 'joyreactor.com' : 'joyreactor.cc',
+  ].filter((candidate, index, candidates) => candidates.indexOf(candidate) === index)
+  let lastResponse = null
+  let lastError = null
+
+  for (const hostname of hostCandidates) {
+    const url = new URL(sourceUrl)
+    url.hostname = hostname
+    try {
+      const response = await fetchReactorUrl(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9',
+          Referer: `https://${hostname}/`,
+          'Cache-Control': 'no-cache',
+        },
       })
+      if (response.status !== 403) return response
+      lastResponse = response
+      await response.body?.cancel()
+    } catch (error) {
+      lastError = error
     }
-    throw error
   }
+
+  if (lastResponse) return lastResponse
+  throw lastError || new Error('Could not reach JoyReactor')
 }
 
 async function fetchReactorUrl(rawUrl, options = {}) {
@@ -254,7 +267,12 @@ app.post('/api/scan', async (req, res) => {
 
     for (let page = start; page <= end; page += 1) {
       const response = await fetchPage(pageUrl(baseUrl, page))
-      if (!response.ok) throw new Error(`Page ${page} returned HTTP ${response.status}`)
+      if (!response.ok) {
+        if (response.status === 403) {
+          throw new Error('JoyReactor denied the server-side scan (HTTP 403) on all available hosts. Run the downloader locally from your own network or try again later.')
+        }
+        throw new Error(`Page ${page} returned HTTP ${response.status}`)
+      }
       const finalUrl = response.url ? new URL(response.url) : null
       if (finalUrl && !reactorHost(finalUrl.hostname)) throw new Error('Page redirected outside Reactor domains')
       const html = await response.text()
