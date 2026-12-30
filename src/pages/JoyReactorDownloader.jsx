@@ -14,7 +14,10 @@ const defaultFilters = {
 
 // Use the current site in production and Vite's /api proxy in development.
 // A separate API origin can still be supplied for split deployments.
-const scannerApiOrigin = (import.meta.env.VITE_JOYREACTOR_API_ORIGIN || '').replace(/\/+$/, '')
+const scannerApiOrigin = (
+  import.meta.env.VITE_JOYREACTOR_API_ORIGIN ||
+  (import.meta.env.DEV ? '' : 'http://localhost:8787')
+).replace(/\/+$/, '')
 
 function scannerApiUrl(path) {
   return `${scannerApiOrigin}${path}`
@@ -232,7 +235,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     setStatus(`Preparing ${selectedCount} images…`)
     setStatusType('info')
     try {
-      const response = await fetch('/api/download', {
+      const response = await fetch(scannerApiUrl('/api/download'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ urls: selectedUrls }),
@@ -288,7 +291,7 @@ export default function JoyReactorDownloader({ albums, models, setAlbums, token 
     setStatus('Fetching selected images on the server and saving them to your library…')
     setStatusType('info')
     try {
-      const response = await fetch('/api/import', {
+      const response = await fetch(scannerApiUrl('/api/import'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
