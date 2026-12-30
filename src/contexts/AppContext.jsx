@@ -3,7 +3,7 @@ import { useGoogleAuth } from './GoogleAuthContext'
 import { loadCatalog } from '../services/media'
 
 export const AppContext = createContext(null)
-const StudioContext = createContext({ albums: [], channels: [], models: [] })
+const StudioContext = createContext({ albums: [], channels: [], models: [], isLoading: true })
 
 export function useTheme() {
   return useContext(AppContext)
@@ -15,10 +15,12 @@ export function useStudioLibrary() {
 
 export function StudioLibraryProvider({ children }) {
   const [library, setLibrary] = useState({ albums: [], channels: [], models: [] })
+  const [isLoading, setIsLoading] = useState(true)
   const { token } = useGoogleAuth()
 
   useEffect(() => {
     let cancelled = false
+    setIsLoading(true)
     loadCatalog(token)
       .then((catalog) => {
         if (!cancelled) {
@@ -30,8 +32,11 @@ export function StudioLibraryProvider({ children }) {
         }
       })
       .catch((error) => console.error('Could not load the public R2 catalog.', error))
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
     return () => { cancelled = true }
   }, [token])
 
-  return <StudioContext.Provider value={library}>{children}</StudioContext.Provider>
+  return <StudioContext.Provider value={{ ...library, isLoading }}>{children}</StudioContext.Provider>
 }

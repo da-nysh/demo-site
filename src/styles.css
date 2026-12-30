@@ -862,6 +862,15 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
   text-align: center; padding: 60px 20px; color: var(--text2);
 }
 .empty-state p { font-size: 16px; margin-bottom: 20px; }
+.album-loading-state { min-height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.album-loading-state h1,
+.album-loading-state h2 { color: var(--text); margin-bottom: 8px; }
+.loading-spinner {
+  width: 28px; height: 28px; margin-bottom: 16px;
+  border: 3px solid var(--chip-bg); border-top-color: var(--pink);
+  border-radius: 50%; animation: gallery-loading .75s linear infinite;
+}
+@keyframes gallery-loading { to { transform: rotate(360deg); } }
 
 /* ===================================================
    FOOTER
@@ -982,7 +991,7 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
 
   .photo-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
   .category-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .album-grid { columns: 1; column-gap: 0; }
+  .album-grid { columns: 2; column-gap: 10px; }
   .category-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
   .model-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
   .channel-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
@@ -1020,4 +1029,8 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
   .album-grid { columns: 1; }
   .footer-inner { grid-template-columns: 1fr 1fr; }
   .signup-button span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner { animation: none; }
 }

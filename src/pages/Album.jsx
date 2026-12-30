@@ -13,7 +13,7 @@ export default function Album() {
   const dragRef = useRef(null)
   const zoomRef = useRef(1)
   const panRef = useRef({ x: 0, y: 0 })
-  const { albums } = useStudioLibrary()
+  const { albums, isLoading } = useStudioLibrary()
   const studioAlbum = albums.find((album) => String(album.id) === String(id))
 
   const album = studioAlbum ? {
@@ -137,6 +137,18 @@ export default function Album() {
     if (dragRef.current) updatePan(panRef.current)
     dragRef.current = null
     setIsDragging(false)
+  }
+
+  if (isLoading) {
+    return (
+      <div className="page page-album"><div className="container">
+        <div className="empty-state album-loading-state" role="status" aria-live="polite">
+          <div className="loading-spinner" aria-hidden="true" />
+          <h1>Loading gallery</h1>
+          <p>We’re getting the photos ready for you.</p>
+        </div>
+      </div></div>
+    )
   }
 
   if (!album) {

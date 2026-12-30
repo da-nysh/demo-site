@@ -8,7 +8,7 @@ const FILTERS = ['Most Popular', 'Most Recent', 'Top Rated', 'Most Liked', 'Most
 
 export default function Home() {
   const [activeFilter, setActiveFilter] = useState('Most Popular')
-  const { albums } = useStudioLibrary()
+  const { albums, isLoading } = useStudioLibrary()
   const studioPhotos = useMemo(() => albums
     .filter((album) => album.status === 'Published')
     .map((album) => ({
@@ -42,7 +42,13 @@ export default function Home() {
 
         {/* Photo grid */}
         <section className="section">
-          {photos.length ? (
+          {isLoading ? (
+            <div className="empty-state album-loading-state" role="status" aria-live="polite">
+              <div className="loading-spinner" aria-hidden="true" />
+              <h2>Loading galleries</h2>
+              <p>We’re getting the latest galleries ready for you.</p>
+            </div>
+          ) : photos.length ? (
             <div id="tiles" className="photo-grid">
               {photos.map(photo => (
                 <PhotoCard key={photo.id} photo={photo} variant="tile" />
