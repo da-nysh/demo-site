@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GoogleAuthContext } from './GoogleAuthContext'
 import { loadGoogleConfig, verifyGoogleCredential } from '../services/media'
 
 const AUTH_STORAGE_KEY = 'google-auth-session'
 const LEGACY_AUTH_STORAGE_KEY = 'google-credential'
-const AUTH_SESSION_DURATION = 20 * 60 * 1000
+const AUTH_SESSION_DURATION = 60 * 60 * 1000
+const ACTIVITY_PERSIST_INTERVAL = 30 * 1000
 
 function removeStoredAuth() {
   window.localStorage.removeItem(AUTH_STORAGE_KEY)
@@ -40,6 +41,7 @@ export function GoogleAuthProvider({ children }) {
     () => Boolean(readStoredAuth()),
   )
   const [authError, setAuthError] = useState('')
+  const lastActivityRef = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -122,7 +124,9 @@ export function GoogleAuthProvider({ children }) {
     setAuthError('')
     try {
       const user = await verifyGoogleCredential(credential)
-      const expiresAt = Date.now() + AUTH_SESSION_DURATION
+      const now = Date.now()
+      const expiresAt = now + AUTH_SESSION_DURATION
+      lastActivityRef.current = now
       window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ credential, expiresAt }))
       window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
       setSession({ credential, user, expiresAt })
@@ -145,11 +149,29 @@ export function GoogleAuthProvider({ children }) {
 
   useEffect(() => {
     if (!session?.expiresAt) return undefined
-    const tokenExpiresAt = session.user?.expiresAt || Infinity
-    const delay = Math.max(0, Math.min(session.expiresAt, tokenExpiresAt) - Date.now())
+    const delay = Math.max(0, session.expiresAt - Date.now())
     const timer = window.setTimeout(signOut, delay)
     return () => window.clearTimeout(timer)
   }, [session, signOut])
+
+  useEffect(() => {
+    const activityEvents = ['click', 'keydown', 'pointerdown', 'scroll', 'touchstart']
+    const recordActivity = () => {
+      if (!session || Date.now() - lastActivityRef.current < ACTIVITY_PERSIST_INTERVAL) return
+
+      const now = Date.now()
+      const expiresAt = now + AUTH_SESSION_DURATION
+      lastActivityRef.current = now
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+        credential: session.credential,
+        expiresAt,
+      }))
+      setSession((current) => current ? { ...current, expiresAt } : current)
+    }
+
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }))
+    return () => activityEvents.forEach((eventName) => window.removeEventListener(eventName, recordActivity))
+  }, [session])
 
   const value = useMemo(() => ({
     googleClientId,

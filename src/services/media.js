@@ -56,7 +56,16 @@ export async function fetchMediaAsset(url, token, signal) {
   if (mediaUrl.origin !== PUBLIC_MEDIA_GATEWAY_URL || !mediaUrl.pathname.startsWith('/media/')) {
     throw new Error('Media URL is not served by the authenticated media gateway.')
   }
-  const response = await gatewayFetch(`${mediaUrl.pathname}${mediaUrl.search}`, token, { signal })
+  const request = new Request(mediaUrl.toString(), {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  })
+  const mediaCache = globalThis.caches ? await globalThis.caches.open('site-media-v1') : null
+  let response = await mediaCache?.match(request)
+
+  if (!response) {
+    response = await gatewayFetch(`${mediaUrl.pathname}${mediaUrl.search}`, token, { signal })
+    if (response.ok) await mediaCache?.put(request, response.clone())
+  }
   if (!response.ok) {
     let message = `Media request returned HTTP ${response.status}`
     if ((response.headers.get('Content-Type') || '').includes('application/json')) {
