@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useGoogleAuth } from '../../contexts/GoogleAuthContext'
-import { fetchMediaImage, PUBLIC_MEDIA_GATEWAY_URL } from '../../services/media'
+import { fetchMediaAsset, PUBLIC_MEDIA_GATEWAY_URL } from '../../services/media'
 
 // Keep authenticated object URLs around for the lifetime of the page. Without
 // this, navigating back to a gallery downloads every thumbnail again.
@@ -16,7 +16,11 @@ function isGatewayImage(source) {
   }
 }
 
-export default function AuthenticatedImage({ src, ...props }) {
+function isVideoSource(source) {
+  return /\.(mp4|ogv|webm)(?:$|[?#])/i.test(source || '')
+}
+
+export default function AuthenticatedImage({ src, controls, muted, ...props }) {
   const { token } = useGoogleAuth()
   const [loadedImage, setLoadedImage] = useState({ src: '', token: null, objectUrl: '' })
   const isProtectedImage = isGatewayImage(src)
@@ -28,8 +32,8 @@ export default function AuthenticatedImage({ src, ...props }) {
     let request = imageCache.get(cacheKey)
 
     if (!request) {
-      request = fetchMediaImage(src, token)
-        .then((blob) => URL.createObjectURL(blob))
+      request = fetchMediaAsset(src, token)
+        .then((blob) => ({ objectUrl: URL.createObjectURL(blob), isVideo: blob.type.startsWith('video/') }))
         .catch((error) => {
           imageCache.delete(cacheKey)
           throw error
@@ -38,8 +42,8 @@ export default function AuthenticatedImage({ src, ...props }) {
     }
 
     request
-      .then((objectUrl) => {
-        setLoadedImage({ src, token, objectUrl })
+      .then(({ objectUrl, isVideo }) => {
+        setLoadedImage({ src, token, objectUrl, isVideo })
       })
       .catch((error) => {
         if (error.name !== 'AbortError') console.error(`Could not load protected image ${src}.`, error)
@@ -51,9 +55,16 @@ export default function AuthenticatedImage({ src, ...props }) {
     ? loadedImage.src === src && loadedImage.token === token ? loadedImage.objectUrl : ''
     : src || ''
   const isReady = Boolean(resolvedSource)
+  const isVideo = loadedImage.src === src && loadedImage.token === token
+    ? loadedImage.isVideo
+    : isVideoSource(src)
   const imageProps = isProtectedImage && !isReady
     ? { ...props, alt: '', 'aria-hidden': true, 'data-image-loading': 'true' }
     : props
 
+  if (isVideo) {
+    const { alt, ...videoProps } = imageProps
+    return <video {...videoProps} src={resolvedSource || undefined} muted={muted ?? !controls} playsInline loop preload="metadata" controls={controls ?? false} />
+  }
   return <img {...imageProps} src={resolvedSource || undefined} />
 }

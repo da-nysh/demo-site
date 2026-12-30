@@ -51,22 +51,23 @@ export async function loadCatalog(token) {
   return readJsonResponse(await gatewayFetch('/api/catalog', token))
 }
 
-export async function fetchMediaImage(url, token, signal) {
+export async function fetchMediaAsset(url, token, signal) {
   const mediaUrl = new URL(url, PUBLIC_MEDIA_GATEWAY_URL)
   if (mediaUrl.origin !== PUBLIC_MEDIA_GATEWAY_URL || !mediaUrl.pathname.startsWith('/media/')) {
-    throw new Error('Image URL is not served by the authenticated media gateway.')
+    throw new Error('Media URL is not served by the authenticated media gateway.')
   }
   const response = await gatewayFetch(`${mediaUrl.pathname}${mediaUrl.search}`, token, { signal })
   if (!response.ok) {
-    let message = `Image request returned HTTP ${response.status}`
+    let message = `Media request returned HTTP ${response.status}`
     if ((response.headers.get('Content-Type') || '').includes('application/json')) {
       const body = await response.json()
       if (body.error) message = body.error
     }
     throw new Error(message)
   }
-  if (!(response.headers.get('Content-Type') || '').startsWith('image/')) {
-    throw new Error('The media gateway returned a non-image response.')
+  const contentType = response.headers.get('Content-Type') || ''
+  if (!contentType.startsWith('image/') && !contentType.startsWith('video/')) {
+    throw new Error('The media gateway returned a non-media response.')
   }
   return response.blob()
 }

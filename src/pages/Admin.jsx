@@ -256,7 +256,7 @@ export default function Admin() {
   }
 
   function handleFiles(files) {
-    const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/'))
+    const imageFiles = Array.from(files).filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'))
     if (!imageFiles.length) {
       setToast('Choose image files to upload')
       return
@@ -294,7 +294,7 @@ export default function Admin() {
         uploadedAssets.push({ file, ...await uploadMedia(file, albumId, token) })
         setUploadProgress({ completed: index + 1, total: selectedFiles.length })
       }
-      const images = uploadedAssets.map(({ key, url }) => ({ id: key, key, thumb: url, url }))
+      const images = uploadedAssets.map(({ key, url, contentType }) => ({ id: key, key, thumb: url, url, type: contentType }))
       records = uploadMode === 'existing'
         ? albums.map((album) => album.id === targetAlbum.id
             ? {
@@ -536,10 +536,10 @@ export default function Admin() {
                     </div>}
               </div>}
             <div className={`dropzone${dragging ? ' is-dragging' : ''}`} onDragOver={(event) => { event.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); handleFiles(event.dataTransfer.files) }}>
-              <input type="file" accept="image/*" multiple aria-label="Choose image files" onChange={(event) => { handleFiles(event.target.files); event.target.value = '' }} />
+              <input type="file" accept="image/*,video/*" multiple aria-label="Choose image or video files" onChange={(event) => { handleFiles(event.target.files); event.target.value = '' }} />
               <span className="dropzone-icon"><Icon name="upload" size={22} /></span>
               <strong>Drop your images here, or <em>browse files</em></strong>
-              <span>JPG, PNG, WEBP or GIF · Select multiple images</span>
+                <span>JPG, PNG, WEBP, GIF or video · Select multiple media files</span>
             </div>
             {selectedFiles.length > 0 && (
               <div className="selected-files">
@@ -550,7 +550,7 @@ export default function Admin() {
                     <div className="upload-progress-track" aria-hidden="true"><span style={{ width: `${(uploadProgress.completed / uploadProgress.total) * 100}%` }} /></div>
                   </div>
                 )}
-                <div className="upload-previews">{selectedFiles.map(({ file, previewUrl }, index) => <div className="upload-preview" key={`${file.name}-${index}`}><img src={previewUrl} alt="" /><button type="button" disabled={isSaving} aria-label={`Remove ${file.name}`} onClick={() => { URL.revokeObjectURL(previewUrl); setSelectedFiles((current) => current.filter((_, fileIndex) => fileIndex !== index)) }}><Icon name="close" size={13} /></button></div>)}</div>
+                <div className="upload-previews">{selectedFiles.map(({ file, previewUrl }, index) => <div className="upload-preview" key={`${file.name}-${index}`}>{file.type.startsWith('video/') ? <video src={previewUrl} muted playsInline /> : <img src={previewUrl} alt="" />}<button type="button" disabled={isSaving} aria-label={`Remove ${file.name}`} onClick={() => { URL.revokeObjectURL(previewUrl); setSelectedFiles((current) => current.filter((_, fileIndex) => fileIndex !== index)) }}><Icon name="close" size={13} /></button></div>)}</div>
               </div>
             )}
             <div className="modal-actions"><button type="button" className="button-secondary" disabled={isSaving} onClick={() => { selectedFiles.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl)); setSelectedFiles([]); setUploadProgress(null); setModal(null) }}>Cancel</button><button type="submit" className="button-primary" disabled={isSaving}><Icon name="upload" size={16} /> {isSaving && uploadProgress ? `Uploading ${uploadProgress.completed} of ${uploadProgress.total}…` : `Upload ${selectedFiles.length ? `${selectedFiles.length} image${selectedFiles.length === 1 ? '' : 's'}` : 'images'}`}</button></div>

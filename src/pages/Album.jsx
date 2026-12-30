@@ -226,6 +226,7 @@ export default function Album() {
                 className={`lightbox-image${zoom > 1 ? ' lightbox-image--zoomed' : ''}${isDragging ? ' lightbox-image--dragging' : ''}`}
                 src={currentImage.url}
                 alt={`Photo ${lightboxIndex + 1} of ${album.images.length}`}
+                controls
                 draggable={false}
                 style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
                 onPointerDown={handlePointerDown}

@@ -10,6 +10,9 @@ const ALLOWED_CONTENT_TYPES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
+  'video/mp4',
+  'video/ogg',
+  'video/webm',
 ])
 const FILE_EXTENSIONS = {
   'image/avif': 'avif',
@@ -17,6 +20,9 @@ const FILE_EXTENSIONS = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/ogg': 'ogv',
+  'video/webm': 'webm',
 }
 
 function validKey(pathname, prefix) {
@@ -309,17 +315,17 @@ export default {
       const file = form.get('file')
       const albumId = String(form.get('albumId') || '')
       if (!file || typeof file.arrayBuffer !== 'function' || !file.size) {
-        return errorResponse(request, env, 'Choose a non-empty image file', 400)
+        return errorResponse(request, env, 'Choose a non-empty media file', 400)
       }
       if (file.size > MAX_UPLOAD_SIZE) {
-        return errorResponse(request, env, 'Image exceeds the 25 MB upload limit', 413)
+        return errorResponse(request, env, 'Media exceeds the 25 MB upload limit', 413)
       }
       if (!/^[a-zA-Z0-9_-]{1,100}$/.test(albumId)) {
         return errorResponse(request, env, 'Invalid album identifier', 400)
       }
       const contentType = file.type.toLowerCase()
       if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
-        return errorResponse(request, env, 'Unsupported image type', 415)
+        return errorResponse(request, env, 'Unsupported media type', 415)
       }
 
       const key = `albums/${albumId}/${crypto.randomUUID()}.${FILE_EXTENSIONS[contentType]}`
