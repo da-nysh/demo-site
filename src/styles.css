@@ -989,12 +989,12 @@ img[data-image-loading="true"] { color: transparent; background: var(--chip-bg);
   .model-profile { grid-template-columns: 1fr; }
   .model-profile-image { max-width: 220px; }
 
-  .photo-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
-  .category-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .album-grid { columns: 2; column-gap: 10px; }
-  .category-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .model-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
-  .channel-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .photo-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .category-photo-grid { grid-template-columns: minmax(0, 1fr); }
+  .album-grid { columns: 1; column-gap: 0; }
+  .category-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .model-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .channel-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 
   .footer-inner { grid-template-columns: repeat(2, 1fr); gap: 24px; }
   .page-title { font-size: 20px; }
