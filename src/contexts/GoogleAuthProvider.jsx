@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { GoogleAuthContext } from './GoogleAuthContext'
 import { loadGoogleConfig, verifyGoogleCredential } from '../services/media'
 
 const AUTH_STORAGE_KEY = 'google-auth-session'
 const LEGACY_AUTH_STORAGE_KEY = 'google-credential'
-const AUTH_SESSION_DURATION = 60 * 60 * 1000
-const ACTIVITY_PERSIST_INTERVAL = 30 * 1000
-
 function removeStoredAuth() {
   window.localStorage.removeItem(AUTH_STORAGE_KEY)
   window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
@@ -20,10 +17,10 @@ function readStoredAuth() {
     // Migrate a session from the previous per-tab storage format.
     const legacyCredential = window.sessionStorage.getItem(LEGACY_AUTH_STORAGE_KEY)
     if (!legacyCredential) return null
-    const migrated = {
-      credential: legacyCredential,
-      expiresAt: Date.now() + AUTH_SESSION_DURATION,
-    }
+    // The Google credential itself is short-lived. The server supplies the
+    // authoritative expiry after it verifies the credential, so this fallback
+    // only exists to let the normal restore flow run once.
+    const migrated = { credential: legacyCredential }
     window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(migrated))
     return migrated
   } catch {
@@ -41,12 +38,11 @@ export function GoogleAuthProvider({ children }) {
     () => Boolean(readStoredAuth()),
   )
   const [authError, setAuthError] = useState('')
-  const lastActivityRef = useRef(0)
 
   useEffect(() => {
     let active = true
     const storedAuth = readStoredAuth()
-    if (!storedAuth?.credential || !storedAuth.expiresAt || storedAuth.expiresAt <= Date.now()) {
+    if (!storedAuth?.credential || (storedAuth.expiresAt && storedAuth.expiresAt <= Date.now())) {
       removeStoredAuth()
       setIsAuthLoading(false)
       return undefined
@@ -55,14 +51,22 @@ export function GoogleAuthProvider({ children }) {
     verifyGoogleCredential(storedAuth.credential)
       .then((user) => {
         if (!active) return
-        setSession({ credential: storedAuth.credential, user, expiresAt: storedAuth.expiresAt })
+        const expiresAt = Number(user.expiresAt) || Number(storedAuth.expiresAt)
+        if (!expiresAt || expiresAt <= Date.now()) {
+          removeStoredAuth()
+          setAuthError('Your Google sign-in has expired. Please sign in again.')
+          return
+        }
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+          credential: storedAuth.credential,
+          expiresAt,
+        }))
+        setSession({ credential: storedAuth.credential, user, expiresAt })
       })
       .catch((error) => {
         console.error('Could not restore the Google sign-in session.', error)
         if (!active) return
-        if (error.status === 401 || error.status === 403) {
-          removeStoredAuth()
-        }
+        if (error.status === 401 || error.status === 403) removeStoredAuth()
         setAuthError(error.message)
       })
       .finally(() => {
@@ -86,13 +90,25 @@ export function GoogleAuthProvider({ children }) {
       } catch {
         return
       }
-      if (!storedAuth?.credential || storedAuth.expiresAt <= Date.now()) {
+      if (!storedAuth?.credential || (storedAuth.expiresAt && storedAuth.expiresAt <= Date.now())) {
         setSession(null)
         return
       }
 
       verifyGoogleCredential(storedAuth.credential)
-        .then((user) => setSession({ credential: storedAuth.credential, user, expiresAt: storedAuth.expiresAt }))
+        .then((user) => {
+          const expiresAt = Number(user.expiresAt) || Number(storedAuth.expiresAt)
+          if (!expiresAt || expiresAt <= Date.now()) {
+            removeStoredAuth()
+            setSession(null)
+            return
+          }
+          window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+            credential: storedAuth.credential,
+            expiresAt,
+          }))
+          setSession({ credential: storedAuth.credential, user, expiresAt })
+        })
         .catch((error) => {
           console.error('Could not sync the Google sign-in session.', error)
           if (error.status === 401 || error.status === 403) removeStoredAuth()
@@ -124,9 +140,10 @@ export function GoogleAuthProvider({ children }) {
     setAuthError('')
     try {
       const user = await verifyGoogleCredential(credential)
-      const now = Date.now()
-      const expiresAt = now + AUTH_SESSION_DURATION
-      lastActivityRef.current = now
+      const expiresAt = Number(user.expiresAt)
+      if (!expiresAt || expiresAt <= Date.now()) {
+        throw new Error('Google returned an expired sign-in. Please try again.')
+      }
       window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ credential, expiresAt }))
       window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
       setSession({ credential, user, expiresAt })
@@ -153,25 +170,6 @@ export function GoogleAuthProvider({ children }) {
     const timer = window.setTimeout(signOut, delay)
     return () => window.clearTimeout(timer)
   }, [session, signOut])
-
-  useEffect(() => {
-    const activityEvents = ['click', 'keydown', 'pointerdown', 'scroll', 'touchstart']
-    const recordActivity = () => {
-      if (!session || Date.now() - lastActivityRef.current < ACTIVITY_PERSIST_INTERVAL) return
-
-      const now = Date.now()
-      const expiresAt = now + AUTH_SESSION_DURATION
-      lastActivityRef.current = now
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
-        credential: session.credential,
-        expiresAt,
-      }))
-      setSession((current) => current ? { ...current, expiresAt } : current)
-    }
-
-    activityEvents.forEach((eventName) => window.addEventListener(eventName, recordActivity, { passive: true }))
-    return () => activityEvents.forEach((eventName) => window.removeEventListener(eventName, recordActivity))
-  }, [session])
 
   const value = useMemo(() => ({
     googleClientId,

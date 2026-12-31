@@ -12,11 +12,11 @@ const defaultFilters = {
   sizeUnit: 'KB',
 }
 
-// Use the current site in production and Vite's /api proxy in development.
+// Use Vite's /api proxy in development and the current site in production.
 // A separate API origin can still be supplied for split deployments.
 const scannerApiOrigin = (
   import.meta.env.VITE_JOYREACTOR_API_ORIGIN ||
-  (import.meta.env.DEV ? '' : 'http://localhost:8787')
+  ''
 ).replace(/\/+$/, '')
 
 function scannerApiUrl(path) {
