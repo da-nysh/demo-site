@@ -15,6 +15,7 @@ export default function GoogleSignIn() {
     authError,
     clearAuthError,
     signIn,
+    retryConfig,
   } = useGoogleAuth()
 
   useEffect(() => {
@@ -51,12 +52,16 @@ export default function GoogleSignIn() {
       renderButton()
     } else if (existingScript) {
       existingScript.addEventListener('load', renderButton, { once: true })
+      if (existingScript.dataset.loaded === 'true') renderButton()
     } else {
       const script = document.createElement('script')
       script.src = googleScriptUrl
       script.async = true
       script.defer = true
-      script.onload = renderButton
+      script.onload = () => {
+        script.dataset.loaded = 'true'
+        renderButton()
+      }
       script.onerror = () => setScriptError('Google sign-in could not load. Check your connection and try again.')
       document.head.appendChild(script)
     }
@@ -77,9 +82,12 @@ export default function GoogleSignIn() {
         <h1 id="google-signin-title">Sign in to continue<span>.</span></h1>
         <p>Use a Gmail account to continue using the site.</p>
         {isConfigLoading
-          ? <div className="google-signin-status" role="status">Preparing secure sign-in…</div>
+          ? <div className="google-signin-status" role="status" aria-live="polite">Preparing secure sign-in…</div>
           : configError
-            ? <div className="google-signin-error" role="alert">Google sign-in isn’t configured yet. Ask the site administrator to finish OAuth setup.</div>
+            ? <div className="google-signin-error" role="alert">
+                <span>{configError}</span>
+                <button type="button" className="login-button google-signin-retry" onClick={retryConfig}>Try again</button>
+              </div>
             : <div ref={buttonRef} className="google-signin-button" aria-label="Continue with Google" />}
         {isSigningIn && <div className="google-signin-status" role="status">Verifying your Google account…</div>}
         {(authError || scriptError) && <div className="google-signin-error" role="alert">{authError || scriptError}</div>}

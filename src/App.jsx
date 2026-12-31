@@ -55,7 +55,18 @@ function AuthenticatedApp() {
     return () => mq.removeEventListener('change', handler)
   }, [theme])
 
-  if (isAuthLoading) return null
+  if (isAuthLoading) {
+    return (
+      <main className="google-signin-page" aria-busy="true">
+        <section className="google-signin-card google-signin-loading" aria-live="polite">
+          <span className="google-signin-eyebrow">MEMBER ACCESS</span>
+          <h1>Restoring your session<span>.</span></h1>
+          <p>Just a moment while we securely check your sign-in.</p>
+          <div className="google-signin-status">Preparing secure access…</div>
+        </section>
+      </main>
+    )
+  }
   if (!user) return <GoogleSignIn />
 
   return (

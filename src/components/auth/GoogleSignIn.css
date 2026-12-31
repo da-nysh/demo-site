@@ -73,9 +73,23 @@
 }
 
 .google-signin-error {
+  display: grid;
+  gap: 12px;
   border: 1px solid color-mix(in srgb, #d94444 30%, var(--border));
   background: color-mix(in srgb, #d94444 8%, var(--bg-card));
   color: #b42318;
+}
+
+.google-signin-retry {
+  justify-self: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  cursor: pointer;
+}
+
+.google-signin-loading .google-signin-status {
+  animation: sign-in-pulse 1.4s ease-in-out infinite;
 }
 
 .google-signin-card .google-signin-footnote {
@@ -92,5 +106,10 @@
   @keyframes sign-in-arrive {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes sign-in-pulse {
+    0%, 100% { opacity: .55; }
+    50% { opacity: 1; }
   }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GoogleAuthContext } from './GoogleAuthContext'
 import { loadGoogleConfig, verifyGoogleCredential } from '../services/media'
 
@@ -43,6 +43,25 @@ export function GoogleAuthProvider({ children }) {
     () => Boolean(readStoredAuth()),
   )
   const [authError, setAuthError] = useState('')
+  const configRequestRef = useRef(0)
+
+  const loadConfig = useCallback(async (activeRef) => {
+    const requestId = configRequestRef.current + 1
+    configRequestRef.current = requestId
+    setConfigError('')
+    setIsConfigLoading(true)
+    try {
+      const config = await loadGoogleConfig()
+      if (activeRef.current && configRequestRef.current === requestId) setGoogleClientId(config.googleClientId)
+    } catch (error) {
+      console.error('Could not load Google sign-in configuration.', error)
+      if (activeRef.current && configRequestRef.current === requestId) {
+        setConfigError('Google sign-in is temporarily unavailable. Please retry.')
+      }
+    } finally {
+      if (activeRef.current && configRequestRef.current === requestId) setIsConfigLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -81,20 +100,15 @@ export function GoogleAuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    let active = true
-    loadGoogleConfig()
-      .then((config) => {
-        if (active) setGoogleClientId(config.googleClientId)
-      })
-      .catch((error) => {
-        console.error('Could not load Google sign-in configuration.', error)
-        if (active) setConfigError(error.message)
-      })
-      .finally(() => {
-        if (active) setIsConfigLoading(false)
-      })
-    return () => { active = false }
-  }, [])
+    const activeRef = { current: true }
+    loadConfig(activeRef)
+    return () => { activeRef.current = false }
+  }, [loadConfig])
+
+  const retryConfig = useCallback(() => {
+    const activeRef = { current: true }
+    loadConfig(activeRef)
+  }, [loadConfig])
 
   const signIn = useCallback(async (credential) => {
     setAuthError('')
@@ -118,9 +132,13 @@ export function GoogleAuthProvider({ children }) {
   const clearAuthError = useCallback(() => setAuthError(''), [])
 
   const signOut = useCallback(() => {
-    const googleId = window.google?.accounts?.id
-    googleId?.disableAutoSelect?.()
-    googleId?.cancel?.()
+    try {
+      const googleId = window.google?.accounts?.id
+      googleId?.disableAutoSelect?.()
+      googleId?.cancel?.()
+    } catch (error) {
+      console.warn('Could not reset the Google sign-in widget during sign out.', error)
+    }
     removeStoredAuth()
     setSession(null)
     setAuthError('')
@@ -145,7 +163,8 @@ export function GoogleAuthProvider({ children }) {
     clearAuthError,
     signIn,
     signOut,
-  }), [googleClientId, configError, isConfigLoading, isAuthLoading, session, authError, clearAuthError, signIn, signOut])
+    retryConfig,
+  }), [googleClientId, configError, isConfigLoading, isAuthLoading, session, authError, clearAuthError, signIn, signOut, retryConfig])
 
   return <GoogleAuthContext.Provider value={value}>{children}</GoogleAuthContext.Provider>
 }

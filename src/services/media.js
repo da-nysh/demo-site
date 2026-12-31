@@ -43,6 +43,10 @@ async function gatewayFetch(path, token, options = {}) {
   }
 }
 
+function wait(milliseconds) {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
+}
+
 async function readJsonResponse(response) {
   if (response.redirected) {
     throw new Error('The media gateway redirected the request unexpectedly. Check its authentication configuration.')
@@ -64,7 +68,23 @@ async function readJsonResponse(response) {
 }
 
 export async function loadGoogleConfig() {
-  return readJsonResponse(await gatewayFetch('/api/config'))
+  const maxAttempts = 3
+  let lastError
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await readJsonResponse(await gatewayFetch('/api/config', null, {
+        cache: 'no-store',
+      }))
+    } catch (error) {
+      lastError = error
+      const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500
+      if (!retryable || attempt === maxAttempts - 1) throw error
+      await wait(250 * (attempt + 1))
+    }
+  }
+
+  throw lastError
 }
 
 export async function verifyGoogleCredential(token) {
