@@ -5,9 +5,17 @@ import { loadGoogleConfig, verifyGoogleCredential } from '../services/media'
 const AUTH_STORAGE_KEY = 'google-auth-session'
 const LEGACY_AUTH_STORAGE_KEY = 'google-credential'
 function removeStoredAuth() {
-  window.localStorage.removeItem(AUTH_STORAGE_KEY)
-  window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
-  window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
+  try {
+    window.localStorage.removeItem(AUTH_STORAGE_KEY)
+  } catch {
+    // Storage can be unavailable in privacy-restricted browser contexts.
+  }
+  try {
+    window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
+    window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
+  } catch {
+    // React state is still cleared below, even when storage access fails.
+  }
 }
 
 function readStoredAuth() {
@@ -110,7 +118,9 @@ export function GoogleAuthProvider({ children }) {
   const clearAuthError = useCallback(() => setAuthError(''), [])
 
   const signOut = useCallback(() => {
-    window.google?.accounts?.id?.disableAutoSelect()
+    const googleId = window.google?.accounts?.id
+    googleId?.disableAutoSelect?.()
+    googleId?.cancel?.()
     removeStoredAuth()
     setSession(null)
     setAuthError('')
