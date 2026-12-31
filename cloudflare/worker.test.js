@@ -211,7 +211,7 @@ describe('R2 media gateway Google authentication', () => {
     const config = await worker.fetch(new Request('https://media.example.workers.dev/api/config'), env)
     const missingConfig = await worker.fetch(new Request('https://media.example.workers.dev/api/config'), makeEnv())
 
-    assert.deepEqual(await config.json(), { googleClientId: clientId })
+    assert.deepEqual(await config.json(), { googleClientId: clientId, sessionConfigured: true })
     assert.equal(missingConfig.status, 503)
   })
 

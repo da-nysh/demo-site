@@ -2,9 +2,6 @@ import { useEffect, useState } from 'react'
 import { useGoogleAuth } from '../../contexts/GoogleAuthContext'
 import { fetchMediaAsset, PUBLIC_MEDIA_GATEWAY_URL } from '../../services/media'
 
-// Keep authenticated object URLs around for the lifetime of the page. The
-// Cache API below also survives navigation and reloads, so returning to a
-// gallery does not download its thumbnails again.
 const imageCache = new Map()
 
 function isGatewayImage(source) {
@@ -22,18 +19,17 @@ function isVideoSource(source) {
 }
 
 export default function AuthenticatedImage({ src, controls, muted, ...props }) {
-  const { token } = useGoogleAuth()
-  const [loadedImage, setLoadedImage] = useState({ src: '', token: null, objectUrl: '' })
+  const { user } = useGoogleAuth()
+  const userKey = user?.email || ''
+  const [loadedImage, setLoadedImage] = useState({ src: '', user: '', objectUrl: '' })
   const isProtectedImage = isGatewayImage(src)
 
   useEffect(() => {
-    if (!isProtectedImage || !token) return undefined
-
-    const cacheKey = `${token}:${src}`
+    if (!isProtectedImage || !userKey) return undefined
+    const cacheKey = `${userKey}:${src}`
     let request = imageCache.get(cacheKey)
-
     if (!request) {
-      request = fetchMediaAsset(src, token)
+      request = fetchMediaAsset(src)
         .then((blob) => ({ objectUrl: URL.createObjectURL(blob), isVideo: blob.type.startsWith('video/') }))
         .catch((error) => {
           imageCache.delete(cacheKey)
@@ -41,28 +37,23 @@ export default function AuthenticatedImage({ src, controls, muted, ...props }) {
         })
       imageCache.set(cacheKey, request)
     }
-
     request
-      .then(({ objectUrl, isVideo }) => {
-        setLoadedImage({ src, token, objectUrl, isVideo })
-      })
+      .then(({ objectUrl, isVideo }) => setLoadedImage({ src, user: userKey, objectUrl, isVideo }))
       .catch((error) => {
         if (error.name !== 'AbortError') console.error(`Could not load protected image ${src}.`, error)
       })
     return undefined
-  }, [isProtectedImage, src, token])
+  }, [isProtectedImage, src, userKey])
 
   const resolvedSource = isProtectedImage
-    ? loadedImage.src === src && loadedImage.token === token ? loadedImage.objectUrl : ''
+    ? loadedImage.src === src && loadedImage.user === userKey ? loadedImage.objectUrl : ''
     : src || ''
-  const isReady = Boolean(resolvedSource)
-  const isVideo = loadedImage.src === src && loadedImage.token === token
+  const isVideo = loadedImage.src === src && loadedImage.user === userKey
     ? loadedImage.isVideo
     : isVideoSource(src)
-  const imageProps = isProtectedImage && !isReady
+  const imageProps = isProtectedImage && !resolvedSource
     ? { ...props, alt: '', 'aria-hidden': true, 'data-image-loading': 'true' }
     : props
-
   if (isVideo) {
     const videoProps = { ...imageProps }
     delete videoProps.alt
