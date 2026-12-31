@@ -20,10 +20,14 @@ function removeStoredAuth() {
 
 function readStoredAuth() {
   try {
-    // Auth is intentionally per-tab: sessionStorage survives reloads in this
-    // tab but is not shared with another tab or window.
-    const stored = window.sessionStorage.getItem(AUTH_STORAGE_KEY)
+    // Keep the session across refreshes and browser tabs until the user signs
+    // out. The Google credential itself is still verified by the Worker.
+    const stored = window.localStorage.getItem(AUTH_STORAGE_KEY)
     if (stored) return JSON.parse(stored)
+
+    // Migrate sessions created by the previous per-tab implementation.
+    const tabStored = window.sessionStorage.getItem(AUTH_STORAGE_KEY)
+    if (tabStored) return JSON.parse(tabStored)
 
     const legacyCredential = window.sessionStorage.getItem(LEGACY_AUTH_STORAGE_KEY)
     if (!legacyCredential) return null
@@ -81,7 +85,7 @@ export function GoogleAuthProvider({ children }) {
           setAuthError('Your Google sign-in has expired. Please sign in again.')
           return
         }
-        window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
           credential: storedAuth.credential,
           expiresAt,
         }))
@@ -118,7 +122,7 @@ export function GoogleAuthProvider({ children }) {
       if (!expiresAt || expiresAt <= Date.now()) {
         throw new Error('Google returned an expired sign-in. Please try again.')
       }
-      window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ credential, expiresAt }))
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ credential, expiresAt }))
       window.sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY)
       setSession({ credential, user, expiresAt })
       return user
@@ -143,13 +147,6 @@ export function GoogleAuthProvider({ children }) {
     setSession(null)
     setAuthError('')
   }, [])
-
-  useEffect(() => {
-    if (!session?.expiresAt) return undefined
-    const delay = Math.max(0, session.expiresAt - Date.now())
-    const timer = window.setTimeout(signOut, delay)
-    return () => window.clearTimeout(timer)
-  }, [session, signOut])
 
   const value = useMemo(() => ({
     googleClientId,
