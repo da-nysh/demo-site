@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { deleteAlbumMedia, deleteMediaObject, loadCatalog, saveCatalog, uploadMedia } from '../services/media'
+import { Link } from 'react-router-dom'
+import { createThumbnailFile, deleteAlbumMedia, deleteMediaObject, loadCatalog, saveCatalog, uploadMedia } from '../services/media'
 import { useGoogleAuth } from '../contexts/GoogleAuthContext'
 import AuthenticatedImage from '../components/shared/AuthenticatedImage'
 import JoyReactorDownloader from './JoyReactorDownloader'
@@ -196,10 +197,18 @@ export default function Admin() {
     const name = String(form.get('name') || '').trim()
     if (!name) return
     let image = String(form.get('image') || '').trim()
+    let imageThumb = editingItem?.imageThumb || image
     if (profileImageFile) {
       try {
-        const { url } = await uploadMedia(profileImageFile, `${modal}-images`, token)
-        image = url
+        const uploaded = await uploadMedia(profileImageFile, `${modal}-images`, token)
+        image = uploaded.url
+        const thumbnailFile = await createThumbnailFile(profileImageFile)
+        if (thumbnailFile) {
+          const thumbnail = await uploadMedia(thumbnailFile, `${modal}-images`, token)
+          imageThumb = thumbnail.url
+        } else {
+          imageThumb = image
+        }
       } catch (error) {
         console.error('Could not upload profile image.', error)
         setMediaStorageError(true)
@@ -210,8 +219,8 @@ export default function Admin() {
     const status = String(form.get('status') || '')
     const id = editingItem?.id || `${modal[0]}-${Date.now()}`
     const next = modal === 'channel'
-      ? { id, name, category: String(form.get('category') || 'Uncategorized').trim(), image, status: status || 'Active', albums: editingItem?.albums || 0 }
-      : { id, name, handle: String(form.get('handle') || `@${name.toLowerCase().replace(/\s+/g, '')}`).trim(), image, status: status || 'Pending', albums: editingItem?.albums || 0 }
+      ? { id, name, category: String(form.get('category') || 'Uncategorized').trim(), image, imageThumb, status: status || 'Active', albums: editingItem?.albums || 0 }
+      : { id, name, handle: String(form.get('handle') || `@${name.toLowerCase().replace(/\s+/g, '')}`).trim(), image, imageThumb, status: status || 'Pending', albums: editingItem?.albums || 0 }
 
     const collection = modal === 'channel' ? 'channels' : 'models'
     const current = collection === 'channels' ? channels : models
@@ -291,10 +300,13 @@ export default function Admin() {
     let records
     try {
       for (const [index, { file }] of selectedFiles.entries()) {
-        uploadedAssets.push({ file, ...await uploadMedia(file, albumId, token) })
+        const original = await uploadMedia(file, albumId, token)
+        const thumbnailFile = await createThumbnailFile(file)
+        const thumbnail = thumbnailFile ? await uploadMedia(thumbnailFile, albumId, token) : null
+        uploadedAssets.push({ file, ...original, thumb: thumbnail?.url || original.url, thumbKey: thumbnail?.key || null })
         setUploadProgress({ completed: index + 1, total: selectedFiles.length })
       }
-      const images = uploadedAssets.map(({ key, url, contentType }) => ({ id: key, key, thumb: url, url, type: contentType }))
+      const images = uploadedAssets.map(({ key, url, contentType, thumb, thumbKey }) => ({ id: key, key, thumb, thumbKey, url, type: contentType }))
       records = uploadMode === 'existing'
         ? albums.map((album) => album.id === targetAlbum.id
             ? {
@@ -324,7 +336,7 @@ export default function Admin() {
       await saveCatalog('albums', records, token)
     } catch (error) {
       console.error('Could not save uploaded images to R2.', error)
-      await Promise.all(uploadedAssets.map(({ key }) => deleteMediaObject(key, token).catch((cleanupError) => {
+      await Promise.all(uploadedAssets.flatMap(({ key, thumbKey }) => [key, thumbKey].filter(Boolean)).map((key) => deleteMediaObject(key, token).catch((cleanupError) => {
         console.error(`Could not clean up uploaded image ${key}.`, cleanupError)
       })))
       setMediaStorageError(true)
@@ -365,10 +377,10 @@ export default function Admin() {
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="/admin" aria-label="Studio home">
+        <Link className="admin-brand" to="/admin" aria-label="Studio home">
           <span className="admin-brand-mark">p.</span>
           <span className="admin-brand-copy">STUDIO<span>CONTENT MANAGER</span></span>
-        </a>
+        </Link>
         <div className="admin-workspace">
           <div className="workspace-avatar">P</div>
           <div><strong>XOXO Studio</strong><span>Workspace</span></div>
@@ -408,7 +420,7 @@ export default function Admin() {
                 <kbd>⌘ K</kbd>
               </label>
             )}
-            <a className="view-site-link" href="/">View site <Icon name="arrow" size={15} /></a>
+          <Link className="view-site-link" to="/">View site <Icon name="arrow" size={15} /></Link>
             <button type="button" className="admin-profile" onClick={signOut} aria-label={`Sign out ${user.email}`} title={`Sign out ${user.email}`}><span>{user.email.slice(0, 2).toUpperCase()}</span></button>
           </div>
         </header>

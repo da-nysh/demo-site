@@ -16,6 +16,7 @@ export default function Channels() {
       name: channel.name,
       slug: channel.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
       image: channel.image,
+      imageThumb: channel.imageThumb,
       views: 'Studio collection',
       galleries: `${channel.albums} galleries`,
     }))

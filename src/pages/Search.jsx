@@ -19,12 +19,14 @@ export default function Search() {
       id: `channel-${channel.id}`,
       title: channel.name,
       image: channel.image,
+      imageThumb: channel.imageThumb,
       link: `/channel/${channel.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
     })),
     ...models.map((model) => ({
       id: `model-${model.id}`,
       title: model.name,
       image: model.image,
+      imageThumb: model.imageThumb,
       link: `/model/${model.handle?.replace(/^@/, '') || model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
     })),
   ], [albums, channels, models])

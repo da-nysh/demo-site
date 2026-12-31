@@ -14,6 +14,7 @@ export default function nstars() {
     name: model.name,
     slug: model.handle?.replace(/^@/, '') || model.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     image: model.image,
+    imageThumb: model.imageThumb,
     galleries: model.albums,
   }))
   const allModels = [...studioModels]

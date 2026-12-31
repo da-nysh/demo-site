@@ -210,7 +210,9 @@ export default {
       }
 
       const headers = new Headers({
-        'Cache-Control': 'private, max-age=300',
+        // Media keys are UUID-based and immutable. Keep protected thumbnails
+        // warm in the browser between navigations without making them public.
+        'Cache-Control': 'private, max-age=31536000, immutable',
         'Content-Disposition': 'inline',
         'Content-Type': contentType,
         'X-Content-Type-Options': 'nosniff',

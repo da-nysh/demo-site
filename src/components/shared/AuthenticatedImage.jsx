@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { useGoogleAuth } from '../../contexts/GoogleAuthContext'
 import { fetchMediaAsset, PUBLIC_MEDIA_GATEWAY_URL } from '../../services/media'
 
-// Keep authenticated object URLs around for the lifetime of the page. Without
-// this, navigating back to a gallery downloads every thumbnail again.
+// Keep authenticated object URLs around for the lifetime of the page. The
+// Cache API below also survives navigation and reloads, so returning to a
+// gallery does not download its thumbnails again.
 const imageCache = new Map()
 
 function isGatewayImage(source) {
@@ -63,8 +64,9 @@ export default function AuthenticatedImage({ src, controls, muted, ...props }) {
     : props
 
   if (isVideo) {
-    const { alt, ...videoProps } = imageProps
+    const videoProps = { ...imageProps }
+    delete videoProps.alt
     return <video {...videoProps} src={resolvedSource || undefined} muted={muted ?? !controls} playsInline loop preload="metadata" controls={controls ?? false} />
   }
-  return <img {...imageProps} src={resolvedSource || undefined} />
+  return <img {...imageProps} src={resolvedSource || undefined} decoding="async" />
 }

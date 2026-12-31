@@ -3,6 +3,30 @@ export const PUBLIC_MEDIA_GATEWAY_URL = (
   'https://demo-site-public-media.dbro39265.workers.dev'
 ).replace(/\/+$/, '')
 
+const THUMBNAIL_MAX_EDGE = 640
+
+export async function createThumbnailFile(file) {
+  if (!file?.type?.startsWith('image/')) return null
+
+  let bitmap
+  try {
+    bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, THUMBNAIL_MAX_EDGE / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = canvas.getContext('2d', { alpha: true })
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88))
+    if (!blob) return null
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}.webp`, { type: 'image/webp' })
+  } catch {
+    return null
+  } finally {
+    bitmap?.close()
+  }
+}
+
 async function gatewayFetch(path, token, options = {}) {
   const headers = new Headers(options.headers)
   if (token) headers.set('Authorization', `Bearer ${token}`)
