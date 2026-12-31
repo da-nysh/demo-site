@@ -55,7 +55,7 @@ function corsHeaders(request, env) {
   const allowedOrigins = (env.ALLOWED_ORIGINS || '').split(',').map((item) => item.trim())
   const headers = new Headers({
     'Vary': 'Origin',
-    'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, HEAD, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Allow-Credentials': 'true',
   })
@@ -291,6 +291,10 @@ export default {
         'Cache-Control': 'no-store',
         'Set-Cookie': sessionCookie('', 0),
       })
+    }
+
+    if (url.pathname === '/api/session') {
+      return response(request, env, 'Method not allowed', 405, { Allow: 'GET, POST, DELETE, OPTIONS' })
     }
 
     const mediaKey = validKey(url.pathname, MEDIA_PREFIX)
