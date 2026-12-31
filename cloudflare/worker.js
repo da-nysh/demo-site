@@ -2,6 +2,8 @@ const MEDIA_PREFIX = '/media/'
 const UPLOAD_PREFIX = '/api/uploads/'
 const ALBUM_PREFIX = '/api/albums/'
 const CATALOG_PREFIX = '/api/catalog/'
+const SESSION_COOKIE = '__Host-gallery_session'
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 const MAX_KEY_LENGTH = 1024
 const MAX_UPLOAD_SIZE = 25 * 1024 * 1024
 const ALLOWED_CONTENT_TYPES = new Set([
@@ -77,6 +79,49 @@ function base64UrlToBytes(value) {
 
 function decodeJwtPart(value) {
   return JSON.parse(new TextDecoder().decode(base64UrlToBytes(value)))
+}
+
+function encodeBase64Url(value) {
+  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function signSession(payload, secret) {
+  if (!secret) throw new Error('SESSION_SECRET is not configured')
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify'])
+  const body = encodeBase64Url(JSON.stringify(payload))
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body))
+  return `${body}.${encodeBase64Url(new Uint8Array(signature))}`
+}
+
+async function readSession(request, env) {
+  const raw = request.headers.get('Cookie') || ''
+  const cookie = raw.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${SESSION_COOKIE}=`))
+  if (!cookie || !env.SESSION_SECRET) return null
+  const value = cookie.slice(SESSION_COOKIE.length + 1)
+  const [body, encodedSignature] = value.split('.')
+  if (!body || !encodedSignature) return null
+  try {
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])
+    if (!await crypto.subtle.verify('HMAC', key, base64UrlToBytes(encodedSignature), new TextEncoder().encode(body))) return null
+    const session = decodeJwtPart(body)
+    if (!session.exp || session.exp <= Date.now() / 1000 || !isAllowedEmail(session.email, env)) return null
+    return session
+  } catch {
+    return null
+  }
+}
+
+function sessionCookie(value, maxAge = SESSION_TTL_SECONDS) {
+  return `${SESSION_COOKIE}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=None`
+}
+
+async function authenticatedIdentity(request, env) {
+  const session = await readSession(request, env)
+  if (session) return { ...session, exp: session.exp }
+  return verifyGoogleIdentity(request, env)
 }
 
 async function googleKeys() {
@@ -157,7 +202,7 @@ function isAdminEmail(email, env) {
 }
 
 async function requireGoogleAdmin(request, env) {
-  const identity = await verifyGoogleIdentity(request, env)
+  const identity = await authenticatedIdentity(request, env)
   if (!identity || !isAllowedEmail(identity.email, env)) {
     return { error: errorResponse(request, env, 'Google sign-in is required or this account is not allowed', 401) }
   }
@@ -190,12 +235,70 @@ export default {
       })
     }
 
+    if (url.pathname === '/api/session' && request.method === 'POST') {
+      const identity = await verifyGoogleIdentity(request, env)
+      if (!identity || !isAllowedEmail(identity.email, env)) {
+        return errorResponse(request, env, 'This Google account is not allowed to sign in', 403)
+      }
+      if (!env.SESSION_SECRET) return errorResponse(request, env, 'Session service is not configured', 503)
+      const now = Math.floor(Date.now() / 1000)
+      const session = {
+        email: identity.email,
+        name: identity.name || '',
+        picture: identity.picture || '',
+        isAdmin: isAdminEmail(identity.email, env),
+        iat: now,
+        exp: now + SESSION_TTL_SECONDS,
+      }
+      const signed = await signSession(session, env.SESSION_SECRET)
+      return response(request, env, JSON.stringify({
+        authorized: true,
+        email: session.email,
+        name: session.name,
+        picture: session.picture,
+        isAdmin: session.isAdmin,
+        expiresAt: session.exp * 1000,
+      }), 200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': sessionCookie(signed),
+      })
+    }
+
+    if (url.pathname === '/api/session' && request.method === 'GET') {
+      const identity = await readSession(request, env)
+      if (!identity) return errorResponse(request, env, 'Session is not active', 401)
+      const now = Math.floor(Date.now() / 1000)
+      const renewed = { ...identity, exp: now + SESSION_TTL_SECONDS }
+      const signed = await signSession(renewed, env.SESSION_SECRET)
+      return response(request, env, JSON.stringify({
+        authorized: true,
+        email: renewed.email,
+        name: renewed.name || '',
+        picture: renewed.picture || '',
+        isAdmin: renewed.isAdmin,
+        expiresAt: renewed.exp * 1000,
+      }), 200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': sessionCookie(signed),
+      })
+    }
+
+    if (url.pathname === '/api/session' && request.method === 'DELETE') {
+      return response(request, env, JSON.stringify({ signedOut: true }), 200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': sessionCookie('', 0),
+      })
+    }
+
     const mediaKey = validKey(url.pathname, MEDIA_PREFIX)
     if (url.pathname.startsWith(MEDIA_PREFIX) && request.method !== 'GET' && request.method !== 'HEAD') {
       return response(request, env, 'Method not allowed', 405, { Allow: 'GET, HEAD' })
     }
     if (mediaKey && (request.method === 'GET' || request.method === 'HEAD')) {
-      const identity = await verifyGoogleIdentity(request, env)
+      const identity = await authenticatedIdentity(request, env)
       if (!identity || !isAllowedEmail(identity.email, env)) {
         return errorResponse(request, env, 'Google sign-in is required or this account is not allowed', 401)
       }
@@ -224,7 +327,7 @@ export default {
     }
 
     if (url.pathname === '/api/auth-check' && request.method === 'GET') {
-      const identity = await verifyGoogleIdentity(request, env)
+      const identity = await authenticatedIdentity(request, env)
       if (!identity || !isAllowedEmail(identity.email, env)) {
         return errorResponse(request, env, 'This Google account is not allowed to sign in', 403)
       }
@@ -234,14 +337,15 @@ export default {
         name: identity.name || '',
         picture: identity.picture || '',
         isAdmin: isAdminEmail(identity.email, env),
-        expiresAt: identity.exp * 1000,
+        expiresAt: identity.exp ? identity.exp * 1000 : Date.now() + SESSION_TTL_SECONDS * 1000,
       }), 200, {
         'Content-Type': 'application/json; charset=utf-8',
+        ...(request.headers.get('Cookie')?.includes(`${SESSION_COOKIE}=`) ? { 'Set-Cookie': sessionCookie(await signSession({ ...identity, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }, env.SESSION_SECRET)) } : {}),
       })
     }
 
     if (url.pathname === '/api/catalog' && request.method === 'GET') {
-      const identity = await verifyGoogleIdentity(request, env)
+      const identity = await authenticatedIdentity(request, env)
       if (!identity || !isAllowedEmail(identity.email, env)) {
         return errorResponse(request, env, 'Google sign-in is required or this account is not allowed', 401)
       }

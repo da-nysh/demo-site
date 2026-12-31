@@ -71,13 +71,14 @@ JavaScript origins:
 - `http://localhost:5173`
 - `http://localhost:5174`
 
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_ADMIN_EMAILS` as Worker secrets, and set
+Set `GOOGLE_CLIENT_ID`, `GOOGLE_ADMIN_EMAILS`, and a random `SESSION_SECRET` as Worker secrets, and set
 `GOOGLE_ALLOWED_DOMAINS` to `gmail.com` (or configure a narrower policy) in the
 Worker variables. For example:
 
 ```sh
 npx wrangler secret put GOOGLE_CLIENT_ID --config cloudflare/wrangler.public.jsonc
 npx wrangler secret put GOOGLE_ADMIN_EMAILS --config cloudflare/wrangler.public.jsonc
+npx wrangler secret put SESSION_SECRET --config cloudflare/wrangler.public.jsonc
 ```
 
 Do not commit OAuth credentials or ID tokens. The `/api/config` endpoint

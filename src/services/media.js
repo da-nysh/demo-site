@@ -34,7 +34,7 @@ async function gatewayFetch(path, token, options = {}) {
     return await fetch(`${PUBLIC_MEDIA_GATEWAY_URL}${path}`, {
       ...options,
       headers,
-      credentials: 'omit',
+      credentials: 'include',
     })
   } catch (error) {
     if (error.name === 'AbortError') throw error
@@ -94,7 +94,15 @@ export async function loadGoogleConfig() {
 }
 
 export async function verifyGoogleCredential(token) {
-  return retryRequest(async () => readJsonResponse(await gatewayFetch('/api/auth-check', token)))
+  return retryRequest(async () => readJsonResponse(await gatewayFetch('/api/session', token, { method: 'POST' })))
+}
+
+export async function restoreGoogleSession() {
+  return retryRequest(async () => readJsonResponse(await gatewayFetch('/api/session')))
+}
+
+export async function endGoogleSession() {
+  return readJsonResponse(await gatewayFetch('/api/session', null, { method: 'DELETE' }))
 }
 
 export async function loadCatalog(token) {
@@ -106,9 +114,7 @@ export async function fetchMediaAsset(url, token, signal) {
   if (mediaUrl.origin !== PUBLIC_MEDIA_GATEWAY_URL || !mediaUrl.pathname.startsWith('/media/')) {
     throw new Error('Media URL is not served by the authenticated media gateway.')
   }
-  const request = new Request(mediaUrl.toString(), {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-  })
+  const request = new Request(mediaUrl.toString())
   const mediaCache = globalThis.caches ? await globalThis.caches.open('site-media-v1') : null
   let response = await mediaCache?.match(request)
 
@@ -135,7 +141,7 @@ export async function uploadMedia(file, albumId, token) {
   const form = new FormData()
   form.set('file', file, file.name)
   form.set('albumId', albumId)
-  return readJsonResponse(await gatewayFetch('/api/uploads', token, {
+  return readJsonResponse(await gatewayFetch('/api/uploads', null, {
     method: 'POST',
     body: form,
   }))
@@ -144,14 +150,14 @@ export async function uploadMedia(file, albumId, token) {
 export async function saveCatalog(collection, records, token) {
   const form = new FormData()
   form.set('catalog', JSON.stringify(records))
-  return readJsonResponse(await gatewayFetch(`/api/catalog/${collection}`, token, {
+  return readJsonResponse(await gatewayFetch(`/api/catalog/${collection}`, null, {
     method: 'POST',
     body: form,
   }))
 }
 
 export async function deleteAlbumMedia(albumId, token) {
-  return readJsonResponse(await gatewayFetch(`/api/albums/${encodeURIComponent(albumId)}/delete`, token, {
+  return readJsonResponse(await gatewayFetch(`/api/albums/${encodeURIComponent(albumId)}/delete`, null, {
     method: 'POST',
   }))
 }
@@ -159,7 +165,7 @@ export async function deleteAlbumMedia(albumId, token) {
 export async function deleteMediaObject(key, token) {
   const form = new FormData()
   form.set('key', key)
-  return readJsonResponse(await gatewayFetch('/api/uploads/delete', token, {
+  return readJsonResponse(await gatewayFetch('/api/uploads/delete', null, {
     method: 'POST',
     body: form,
   }))

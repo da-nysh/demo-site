@@ -59,6 +59,7 @@ function makeEnv(initialObjects = {}) {
 
 const testEnv = {
   GOOGLE_CLIENT_ID: clientId,
+  SESSION_SECRET: 'test-session-secret-with-enough-entropy',
   GOOGLE_ALLOWED_DOMAINS: 'gmail.com',
   GOOGLE_ADMIN_EMAILS: adminEmail,
   ALLOWED_ORIGINS: origin,
@@ -132,7 +133,7 @@ describe('R2 media gateway Google authentication', () => {
     assert.deepEqual(await catalog.json(), { albums: [], channels: [], models: [] })
     assert.equal(media.status, 200)
     assert.equal(await media.text(), 'image-bytes')
-    assert.equal(media.headers.get('Cache-Control'), 'private, max-age=300')
+    assert.equal(media.headers.get('Cache-Control'), 'private, max-age=31536000, immutable')
     assert.equal(media.headers.get('Access-Control-Allow-Origin'), origin)
     assert.equal(media.headers.get('Access-Control-Allow-Headers'), 'Authorization, Content-Type')
     assert.equal(head.status, 200)
@@ -238,6 +239,38 @@ describe('R2 media gateway Google authentication', () => {
       isAdmin: false,
     })
     assert.ok(identity.expiresAt > Date.now())
+  })
+
+  it('creates, renews, and clears an HttpOnly session cookie', async (t) => {
+    mockGoogleKeys(t)
+    const env = { ...makeEnv(), ...testEnv }
+    const token = await makeGoogleToken(allowedEmail)
+    const signedIn = await worker.fetch(new Request('https://media.example.workers.dev/api/session', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, Origin: origin },
+    }), env)
+    assert.equal(signedIn.status, 200)
+    const setCookie = signedIn.headers.get('Set-Cookie')
+    assert.match(setCookie, /HttpOnly/)
+    assert.match(setCookie, /Secure/)
+    assert.match(setCookie, /SameSite=None/)
+    const cookiePair = setCookie.split(';', 1)[0]
+
+    const catalog = await worker.fetch(new Request('https://media.example.workers.dev/api/catalog', {
+      headers: { Cookie: cookiePair, Origin: origin },
+    }), env)
+    assert.equal(catalog.status, 200)
+
+    const restored = await worker.fetch(new Request('https://media.example.workers.dev/api/session', {
+      headers: { Cookie: cookiePair, Origin: origin },
+    }), env)
+    assert.equal(restored.status, 200)
+    assert.ok(restored.headers.get('Set-Cookie'))
+
+    const signedOut = await worker.fetch(new Request('https://media.example.workers.dev/api/session', {
+      method: 'DELETE', headers: { Cookie: cookiePair, Origin: origin },
+    }), env)
+    assert.match(signedOut.headers.get('Set-Cookie'), /Max-Age=0/)
   })
 
   it('rejects unsupported media methods and malformed object keys', async () => {
