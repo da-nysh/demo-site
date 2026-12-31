@@ -70,7 +70,7 @@ export function GoogleAuthProvider({ children }) {
   useEffect(() => {
     let active = true
     const storedAuth = readStoredAuth()
-    if (!storedAuth?.credential || (storedAuth.expiresAt && storedAuth.expiresAt <= Date.now())) {
+    if (!storedAuth?.credential) {
       removeStoredAuth()
       setIsAuthLoading(false)
       return undefined
@@ -80,11 +80,6 @@ export function GoogleAuthProvider({ children }) {
       .then((user) => {
         if (!active) return
         const expiresAt = Number(user.expiresAt) || Number(storedAuth.expiresAt)
-        if (!expiresAt || expiresAt <= Date.now()) {
-          removeStoredAuth()
-          setAuthError('Your Google sign-in has expired. Please sign in again.')
-          return
-        }
         window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
           credential: storedAuth.credential,
           expiresAt,
@@ -94,8 +89,12 @@ export function GoogleAuthProvider({ children }) {
       .catch((error) => {
         console.error('Could not restore the Google sign-in session.', error)
         if (!active) return
-        if (error.status === 401 || error.status === 403) removeStoredAuth()
-        setAuthError(error.message)
+        if (error.status === 401 || error.status === 403) {
+          removeStoredAuth()
+          setAuthError('Your saved Google sign-in expired. Please sign in again.')
+        } else {
+          setAuthError('Could not reach the sign-in service. Your saved session is محفوظ; retry when the connection is back.')
+        }
       })
       .finally(() => {
         if (active) setIsAuthLoading(false)

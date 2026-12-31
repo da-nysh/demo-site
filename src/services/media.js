@@ -43,8 +43,30 @@ async function gatewayFetch(path, token, options = {}) {
   }
 }
 
-function wait(milliseconds) {
-  return new Promise((resolve) => window.setTimeout(resolve, milliseconds))
+function wait(milliseconds, signal) {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(resolve, milliseconds)
+    signal?.addEventListener('abort', () => {
+      window.clearTimeout(timer)
+      reject(new DOMException('Request aborted', 'AbortError'))
+    }, { once: true })
+  })
+}
+
+async function retryRequest(operation, { attempts = 3, signal } = {}) {
+  let lastError
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
+    try {
+      return await operation()
+    } catch (error) {
+      lastError = error
+      const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500
+      if (!retryable || attempt === attempts - 1) throw error
+      await wait(200 * (attempt + 1), signal)
+    }
+  }
+  throw lastError
 }
 
 async function readJsonResponse(response) {
@@ -68,31 +90,15 @@ async function readJsonResponse(response) {
 }
 
 export async function loadGoogleConfig() {
-  const maxAttempts = 3
-  let lastError
-
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    try {
-      return await readJsonResponse(await gatewayFetch('/api/config', null, {
-        cache: 'no-store',
-      }))
-    } catch (error) {
-      lastError = error
-      const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500
-      if (!retryable || attempt === maxAttempts - 1) throw error
-      await wait(250 * (attempt + 1))
-    }
-  }
-
-  throw lastError
+  return retryRequest(async () => readJsonResponse(await gatewayFetch('/api/config', null, { cache: 'no-store' })))
 }
 
 export async function verifyGoogleCredential(token) {
-  return readJsonResponse(await gatewayFetch('/api/auth-check', token))
+  return retryRequest(async () => readJsonResponse(await gatewayFetch('/api/auth-check', token)))
 }
 
 export async function loadCatalog(token) {
-  return readJsonResponse(await gatewayFetch('/api/catalog', token))
+  return retryRequest(async () => readJsonResponse(await gatewayFetch('/api/catalog', token)))
 }
 
 export async function fetchMediaAsset(url, token, signal) {
@@ -107,7 +113,7 @@ export async function fetchMediaAsset(url, token, signal) {
   let response = await mediaCache?.match(request)
 
   if (!response) {
-    response = await gatewayFetch(`${mediaUrl.pathname}${mediaUrl.search}`, token, { signal })
+    response = await retryRequest(() => gatewayFetch(`${mediaUrl.pathname}${mediaUrl.search}`, token, { signal }), { signal })
     if (response.ok) await mediaCache?.put(request, response.clone())
   }
   if (!response.ok) {

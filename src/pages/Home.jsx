@@ -5,7 +5,7 @@ import { useStudioLibrary } from '../contexts/AppContext'
 import { getRandomAlbumThumbnail } from '../utils/albumThumbnail'
 
 export default function Home() {
-  const { albums, isLoading } = useStudioLibrary()
+  const { albums, isLoading, loadError, retry } = useStudioLibrary()
   const studioPhotos = useMemo(() => albums
     .filter((album) => album.status === 'Published')
     .map((album) => ({
@@ -32,6 +32,8 @@ export default function Home() {
               <h2>Loading galleries</h2>
               <p>We’re getting the latest galleries ready for you.</p>
             </div>
+          ) : loadError ? (
+            <div className="empty-state" role="alert"><h2>Gallery loading failed</h2><p>{loadError}</p><button className="btn-filled" type="button" onClick={retry}>Retry loading</button></div>
           ) : photos.length ? (
             <div id="tiles" className="photo-grid">
               {photos.map(photo => (

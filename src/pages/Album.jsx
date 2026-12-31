@@ -13,7 +13,7 @@ export default function Album() {
   const dragRef = useRef(null)
   const zoomRef = useRef(1)
   const panRef = useRef({ x: 0, y: 0 })
-  const { albums, isLoading } = useStudioLibrary()
+  const { albums, isLoading, loadError, retry } = useStudioLibrary()
   const studioAlbum = albums.find((album) => String(album.id) === String(id))
 
   const album = studioAlbum ? {
@@ -149,6 +149,10 @@ export default function Album() {
         </div>
       </div></div>
     )
+  }
+
+  if (loadError) {
+    return <div className="page page-album"><div className="container"><div className="empty-state" role="alert"><h1>Gallery loading failed</h1><p>{loadError}</p><button className="btn-filled" type="button" onClick={retry}>Retry loading</button></div></div></div>
   }
 
   if (!album) {
