@@ -229,7 +229,10 @@ export default {
       if (!env.GOOGLE_CLIENT_ID) {
         return errorResponse(request, env, 'Google sign-in has not been configured', 503)
       }
-      return response(request, env, JSON.stringify({ googleClientId: env.GOOGLE_CLIENT_ID }), 200, {
+      return response(request, env, JSON.stringify({
+        googleClientId: env.GOOGLE_CLIENT_ID,
+        sessionConfigured: Boolean(env.SESSION_SECRET),
+      }), 200, {
         'Cache-Control': 'public, max-age=300',
         'Content-Type': 'application/json; charset=utf-8',
       })
