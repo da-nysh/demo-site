@@ -201,7 +201,7 @@ export default function Album() {
         </div>
 
         {/* Image grid */}
-        <div className="album-grid">
+        <div className="album-grid album-photo-grid">
           {album.images.map((img, index) => (
             <button
               key={img.id}

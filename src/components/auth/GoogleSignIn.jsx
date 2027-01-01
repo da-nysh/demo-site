@@ -16,6 +16,7 @@ export default function GoogleSignIn() {
     clearAuthError,
     signIn,
     retryConfig,
+    retrySession,
   } = useGoogleAuth()
 
   useEffect(() => {
@@ -90,7 +91,16 @@ export default function GoogleSignIn() {
               </div>
             : <div ref={buttonRef} className="google-signin-button" aria-label="Continue with Google" />}
         {isSigningIn && <div className="google-signin-status" role="status">Verifying your Google account…</div>}
-        {(authError || scriptError) && <div className="google-signin-error" role="alert">{authError || scriptError}</div>}
+        {(authError || scriptError) && (
+          <div className="google-signin-error" role="alert">
+            <span>{authError || scriptError}</span>
+            {authError === 'Could not reach the sign-in service. Retry when your connection is back.' && (
+              <button type="button" className="login-button google-signin-retry" onClick={retrySession}>
+                Retry connection
+              </button>
+            )}
+          </div>
+        )}
         <p className="google-signin-footnote">Only approved Google accounts can access this site.</p>
       </section>
     </main>

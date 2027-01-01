@@ -62,6 +62,22 @@ export function GoogleAuthProvider({ children }) {
   }, [loadConfig])
 
   const retryConfig = useCallback(() => loadConfig({ current: true }), [loadConfig])
+  const retrySession = useCallback(async () => {
+    setAuthError('')
+    setIsAuthLoading(true)
+    try {
+      const user = await restoreGoogleSession()
+      setSession({ user })
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) {
+        setSession(null)
+      } else {
+        setAuthError('Could not reach the sign-in service. Retry when your connection is back.')
+      }
+    } finally {
+      setIsAuthLoading(false)
+    }
+  }, [])
   const signIn = useCallback(async (credential) => {
     setAuthError('')
     try {
@@ -90,7 +106,7 @@ export function GoogleAuthProvider({ children }) {
   const value = useMemo(() => ({
     googleClientId, configError, isConfigLoading, isAuthLoading,
     token: '', user: session?.user || null, isAdmin: Boolean(session?.user?.isAdmin),
-    authError, clearAuthError, signIn, signOut, retryConfig,
-  }), [googleClientId, configError, isConfigLoading, isAuthLoading, session, authError, clearAuthError, signIn, signOut, retryConfig])
+    authError, clearAuthError, signIn, signOut, retryConfig, retrySession,
+  }), [googleClientId, configError, isConfigLoading, isAuthLoading, session, authError, clearAuthError, signIn, signOut, retryConfig, retrySession])
   return <GoogleAuthContext.Provider value={value}>{children}</GoogleAuthContext.Provider>
 }
